@@ -7,6 +7,7 @@ import ShareButton from '../components/ShareButton.vue';
 import ResourceLinks from '../components/ResourceLinks.vue';
 import QuestionsPanel from '../components/QuestionsPanel.vue';
 import OutputsEditor from '../components/racks/OutputsEditor.vue';
+import HpGauge from '../components/racks/HpGauge.vue';
 import { panelCropStyle } from '../panelLayout.js';
 import { usePanelChips } from '../components/racks/usePanelChips.js';
 import { useRackDrag } from '../components/racks/useRackDrag.js';
@@ -207,6 +208,34 @@ const placedCounts = computed(() => {
   }
   return counts;
 });
+// The organizer's HP as it is being edited, in the server's shape
+// (services/rackHp.js), so the bar moves with every drop rather than after
+// the save lands.
+const organizerHp = computed(() => {
+  if (!organizer.value) return null;
+  const hpOf = (value) => (Number(value) > 0 ? Number(value) : 0);
+  const capacity = organizer.value.rows.reduce((sum, row) => sum + hpOf(row.hp), 0);
+  const placed = organizer.value.rows.reduce((sum, row) => sum + rowUsed(row), 0);
+  const modules = organizer.value.modules || [];
+  const inventory = modules.reduce((sum, module) => sum + hpOf(module.hp) * (Number(module.quantity) || 0), 0);
+  return {
+    capacity_hp: capacity,
+    placed_hp: placed,
+    free_hp: capacity - placed,
+    inventory_hp: inventory,
+    unplaced_hp: Math.max(0, inventory - placed),
+    unknown_hp: modules.filter((module) => !hpOf(module.hp)).reduce((sum, module) => sum + (Number(module.quantity) || 0), 0),
+  };
+});
+// Every rack added up, for the line over the table.
+const allRacksHp = computed(() => {
+  const total = { capacity_hp: 0, placed_hp: 0, free_hp: 0, inventory_hp: 0, unplaced_hp: 0, unknown_hp: 0 };
+  for (const rack of racks.value) {
+    for (const key of Object.keys(total)) total[key] += Number(rack.hp?.[key]) || 0;
+  }
+  return total;
+});
+
 const availableModules = computed(() =>
   (organizer.value?.modules || []).flatMap((module) =>
     Array.from({ length: Math.max(0, module.quantity - (placedCounts.value.get(module.id) || 0)) }, () => module)
@@ -457,12 +486,17 @@ async function nudge(rowIndex, index, delta) {
   <p v-if="notice" class="success" data-test="notice">{{ notice }}</p>
   <p v-if="loading" class="muted">Loading…</p>
   <div v-else class="panel">
+    <div v-if="racks.length > 1" class="hp-total" data-test="all-racks-hp">
+      <strong>All racks</strong>
+      <HpGauge :hp="allRacksHp" />
+    </div>
     <div v-if="racks.length" class="table-wrap">
       <table data-test="rack-table">
         <thead>
           <tr>
             <th>Name</th>
             <th>Modules</th>
+            <th>HP</th>
             <th>System</th>
             <th>Layout</th>
             <th></th>
@@ -485,6 +519,7 @@ async function nudge(rowIndex, index, delta) {
               </template>
             </td>
             <td data-label="Modules">{{ rack.module_count }}</td>
+            <td data-label="HP" :data-test="`hp-${rack.id}`"><HpGauge :hp="rack.hp" /></td>
             <td data-label="System">
               <select
                 :value="rack.system_id ?? ''"
@@ -606,6 +641,7 @@ async function nudge(rowIndex, index, delta) {
 
     <section v-if="organizer" class="rack-organizer" data-test="rack-organizer">
       <h2>Organize {{ organizer.name }}</h2>
+      <HpGauge class="organizer-hp" :hp="organizerHp" data-test="organizer-hp" />
       <p class="muted">
         Add 3U and 1U rows, set their HP, then drag each module copy into its physical row — or
         alt-click (or right-click) an available module to send it to the end of a row you choose,
@@ -879,6 +915,9 @@ async function nudge(rowIndex, index, delta) {
    panel measures its module wider — and the layout will not save until it is
    under again, so the row that has to give says so. */
 .rack-row-meta .over-capacity { color: var(--danger); }
+.hp-total { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; }
+.hp-total .hp-gauge, .organizer-hp { max-width: 24rem; }
+.organizer-hp { margin-bottom: 0.75rem; }
 /* Drawn at the same scale as the row it is headed for, so what is in hand
    is the size it will be when it lands. */
 /* Above the sticky topbar (z-index 60), so a module dragged to the top of

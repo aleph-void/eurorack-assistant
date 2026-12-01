@@ -4,11 +4,14 @@
 
 import { loadPanels } from './panelJson.js';
 import { rackFootprint } from './racks.js';
+import { emptyHp, hpSummary } from './rackHp.js';
 
-export const rackJson = (rack, moduleCount) => ({
+export const rackJson = (rack, moduleCount, hp = emptyHp()) => ({
   id: rack.id,
   name: rack.name,
   module_count: moduleCount,
+  // The rails' HP against what stands on them (services/rackHp.js).
+  hp,
   // Which system the rack belongs to, and where it stands on that system's
   // floor plan. Null system_id is a rack on its own.
   system_id: rack.system_id ?? null,
@@ -138,8 +141,12 @@ export async function rackDetailJson(db, rack, { panels = null } = {}) {
     panels ??
     (await loadPanels(db, mappings.map((mapping) => mapping.module_id), { describe: false }));
   const rows = await layoutJson(db, rack, mappings, loaded);
+  const hp = hpSummary(
+    rows,
+    mappings.filter((rm) => rm.Module).map((rm) => ({ hp: rm.Module.hp, quantity: rm.quantity }))
+  );
   return {
-    ...rackJson(rack, mappings.length),
+    ...rackJson(rack, mappings.length, hp),
     // How much floor the rack takes on a system plan. Sent with the rack so
     // the plan places boxes from the same geometry the server validates
     // placements with, rather than deriving its own from the rows.

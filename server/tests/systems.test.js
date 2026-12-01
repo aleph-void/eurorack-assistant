@@ -42,6 +42,38 @@ describe('systems API', () => {
     return rows[0].id;
   }
 
+  it('adds up the HP of every rack in a system', async () => {
+    const { app, db, aliceCookie } = await createTestApp();
+    const alice = await aliceId(db);
+    const { system, left, leftRack, rightRack } = await studio(app, aliceCookie, db, alice);
+    await request(app)
+      .put(`/api/racks/${leftRack.id}/layout`)
+      .set('Cookie', aliceCookie)
+      .send({ rows: [{ unit: 3, hp: 84, modules: [{ module_id: left.id }] }] });
+    await request(app)
+      .put(`/api/racks/${rightRack.id}/layout`)
+      .set('Cookie', aliceCookie)
+      .send({ rows: [{ unit: 3, hp: 104, modules: [] }] });
+
+    const expected = {
+      capacity_hp: 188,
+      placed_hp: 20,
+      free_hp: 168,
+      inventory_hp: 32,
+      unplaced_hp: 12,
+      unknown_hp: 0,
+    };
+    const list = await request(app).get('/api/systems').set('Cookie', aliceCookie);
+    expect(list.body[0].hp).toEqual(expected);
+    const detail = await request(app).get(`/api/systems/${system.id}`).set('Cookie', aliceCookie);
+    expect(detail.body.hp).toEqual(expected);
+    expect(detail.body.racks.find((r) => r.id === leftRack.id).hp).toMatchObject({
+      capacity_hp: 84,
+      placed_hp: 20,
+      free_hp: 64,
+    });
+  });
+
   it('creates, lists, renames and deletes systems, keeping the racks', async () => {
     const { app, db, aliceCookie } = await createTestApp();
     const alice = await aliceId(db);

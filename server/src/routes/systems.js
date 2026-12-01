@@ -4,6 +4,7 @@ import { findSystemByName, rackFootprints, racksOverlap } from '../services/rack
 import { addOutput, outputJackIds, setOutputJacks } from '../services/studioOutputs.js';
 import { rackDetailJson, systemOutputsJson } from '../services/rackJson.js';
 import { loadPanels } from '../services/panelJson.js';
+import { combineHp, emptyHp, rackHpTotals } from '../services/rackHp.js';
 import { enqueueJob } from '../jobs/enqueue.js';
 import { transferSystem } from '../services/systemTransfer.js';
 import { asyncHandler } from './asyncHandler.js';
@@ -29,7 +30,7 @@ export function systemRoutes(db) {
   const router = Router();
   router.use(requireAuth(db));
 
-  const systemJson = (system, { rack_count = 0, module_count = 0 } = {}) => ({
+  const systemJson = (system, { rack_count = 0, module_count = 0, hp = emptyHp() } = {}) => ({
     id: system.id,
     name: system.name,
     description: system.description ?? null,
@@ -39,6 +40,9 @@ export function systemRoutes(db) {
     floor_height: system.floor_height ?? DEFAULT_FLOOR_HEIGHT,
     rack_count,
     module_count,
+    // Every rack's rails and what stands on them, added up — the studio's HP
+    // (services/rackHp.js).
+    hp,
     created_at: system.created_at,
     updated_at: system.updated_at,
   });
@@ -97,11 +101,15 @@ export function systemRoutes(db) {
       if (systemId === undefined) continue;
       moduleCounts.set(systemId, (moduleCounts.get(systemId) ?? 0) + 1);
     }
+    const rackHp = await rackHpTotals(db, assigned.map((rack) => rack.id));
+    const hpOfSystem = (systemId) =>
+      combineHp(assigned.filter((rack) => rack.system_id === systemId).map((rack) => rackHp.get(rack.id)));
     res.json(
       systems.map((system) =>
         systemJson(system, {
           rack_count: rackCounts.get(system.id) ?? 0,
           module_count: moduleCounts.get(system.id) ?? 0,
+          hp: hpOfSystem(system.id),
         })
       )
     );
@@ -141,6 +149,7 @@ export function systemRoutes(db) {
       ...systemJson(system, {
         rack_count: detailed.length,
         module_count: detailed.reduce((sum, rack) => sum + rack.module_count, 0),
+        hp: combineHp(detailed.map((rack) => rack.hp)),
       }),
       racks: detailed,
       unassigned_racks: freeJson,
