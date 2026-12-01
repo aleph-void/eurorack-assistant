@@ -61,6 +61,32 @@ describe('RacksView', () => {
     expect(api.post).toHaveBeenCalledWith('/api/racks', { name: 'studio' });
   });
 
+  // Each rack says how much of its rails is used, and the page adds them up.
+  it('shows each rack s used HP against its capacity, and the total of all racks', async () => {
+    const hp = (capacity, placed, inventory) => ({
+      capacity_hp: capacity,
+      placed_hp: placed,
+      free_hp: capacity - placed,
+      inventory_hp: inventory,
+      unplaced_hp: inventory - placed,
+      unknown_hp: 0,
+    });
+    mockLists([
+      { ...racksResponse[0], hp: hp(104, 60, 72) },
+      { ...racksResponse[1], hp: hp(42, 50, 50) },
+    ]);
+    const wrapper = mount(RacksView, { global: testGlobal() });
+    await flushPromises();
+    const main = wrapper.find('[data-test="hp-1"]');
+    expect(main.text()).toContain('60 / 104 HP used');
+    expect(main.text()).toContain('44 HP free');
+    expect(main.text()).toContain('12 HP not yet placed');
+    const travel = wrapper.find('[data-test="hp-2"]');
+    expect(travel.text()).toContain('8 HP over');
+    expect(travel.find('.hp-gauge').classes()).toContain('over');
+    expect(wrapper.find('[data-test="all-racks-hp"]').text()).toContain('110 / 146 HP used');
+  });
+
   // Asking about a rack opens from its row too: the panel lists the rack's
   // own questions and asks the next one with the rack as its scope.
   it('opens a rack s questions from its row and asks with the rack in scope', async () => {

@@ -455,6 +455,15 @@ API, PostgreSQL, dockerized (compose: db / server / nginx).
   computer or a charger, never another jack in the case) and a memory card
   slot (`'memory_card'` — you put a card in it, you do not patch it). They are
   still components of the module and still shown on the module page.
+- HOW MUCH HP A CASE HAS is the rows' rails against the modules standing in
+  them, not the module list: `services/rackHp.js` (`hpSummary`, `combineHp`,
+  `rackHpTotals`) answers `hp` on every rack (`capacity_hp`, `placed_hp`,
+  `free_hp` — negative when over-full — `inventory_hp`, `unplaced_hp`,
+  `unknown_hp` copies with no HP stated) and on every system as its racks
+  added up. A rack nobody organized has no rows and so no capacity; only its
+  inventory says how big it is. `components/racks/HpGauge.vue` draws it on the
+  Racks and Systems tables, the organizer (built live from the rows being
+  edited) and the floor plan.
 - Arrangements are saved by REPLACEMENT — `PUT /api/racks/:id/layout` and
   `snapshotRackLayout()` both delete every row of the rack/patch and write the
   ones they were sent. Two of those running at once is a corruption, not a

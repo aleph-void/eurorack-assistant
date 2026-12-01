@@ -7,6 +7,7 @@ import { panelCropStyle, panelThumbUrl } from '../panelLayout.js';
 import ResourceLinks from '../components/ResourceLinks.vue';
 import QuestionsPanel from '../components/QuestionsPanel.vue';
 import OutputsEditor from '../components/racks/OutputsEditor.vue';
+import HpGauge from '../components/racks/HpGauge.vue';
 
 // A system is a group of racks patched together as one instrument. This page
 // lists them, assigns racks in and out, and arranges the racks of one system
@@ -491,6 +492,7 @@ async function assign(rackId, systemId) {
             <th>Name</th>
             <th>Racks</th>
             <th>Modules</th>
+            <th>HP</th>
             <th>Layout</th>
             <th></th>
           </tr>
@@ -512,6 +514,7 @@ async function assign(rackId, systemId) {
             </td>
             <td data-label="Racks">{{ system.rack_count }}</td>
             <td data-label="Modules">{{ system.module_count }}</td>
+            <td data-label="HP" :data-test="`hp-${system.id}`"><HpGauge :hp="system.hp" /></td>
             <td data-label="Layout">
               <div class="actions nowrap">
                 <button
@@ -648,6 +651,7 @@ async function assign(rackId, systemId) {
 
     <section v-if="plan" class="system-plan" data-test="system-plan">
       <h2>Arrange {{ plan.name }}</h2>
+      <HpGauge class="plan-hp" :hp="plan.hp" data-test="plan-hp" />
       <p class="muted">
         Drag each rack to where it stands. Boxes are drawn to scale — as wide as the rack's widest
         row in HP and as tall as its rows are in U — and no two racks may stand in the same place,
@@ -719,6 +723,7 @@ async function assign(rackId, systemId) {
           >
             <div class="plan-rack-name">
               {{ rack.name }}
+              <HpGauge v-if="rack.hp" compact :hp="rack.hp" />
               <button
                 class="danger plan-remove"
                 :disabled="planBusy"
@@ -825,6 +830,7 @@ async function assign(rackId, systemId) {
 /* A rack's box is exactly its footprint — the same HP and U the server keeps
    racks from overlapping in — so the name bar floats over the panels rather
    than making the box taller than the case really is. */
+.plan-hp { max-width: 24rem; margin-bottom: 0.75rem; }
 .plan-rack { position: absolute; box-sizing: border-box; overflow: hidden; background: #25252d; border: 1px solid var(--border-strong); border-radius: 4px; cursor: grab; }
 .plan-rack-name { position: absolute; inset: 0 0 auto 0; z-index: 1; display: flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; padding: 0.1rem 0.3rem; color: var(--text); background: rgba(16, 16, 21, 0.75); pointer-events: none; }
 .plan-remove { pointer-events: auto; margin: 0 0 0 auto; padding: 0 0.3rem; font-size: 0.65rem; }
