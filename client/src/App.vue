@@ -140,7 +140,7 @@ async function logout() {
       </span>
     </button>
     <RouterLink class="brand" to="/modules">
-      <img class="brand-mark" src="/logo-white.svg" alt="Aleph Void" />
+      <img class="brand-mark" src="/brand/eurorack-assistant-mark.svg" alt="" />
       <span class="brand-name">Eurorack Assistant</span>
     </RouterLink>
     <nav class="topbar-sections" aria-label="App sections">
