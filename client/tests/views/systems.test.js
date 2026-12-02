@@ -93,6 +93,40 @@ describe('SystemsView', () => {
     });
   });
 
+  // A system's HP is every rack's added up: the list shows the total, the
+  // floor plan the total and each rack's own.
+  it('shows the used HP of the whole system, and of each rack on the plan', async () => {
+    const hp = (capacity, placed) => ({
+      capacity_hp: capacity,
+      placed_hp: placed,
+      free_hp: capacity - placed,
+      inventory_hp: placed,
+      unplaced_hp: 0,
+      unknown_hp: 0,
+    });
+    const plan = {
+      ...planResponse,
+      hp: hp(188, 32),
+      racks: planResponse.racks.map((rack, i) => ({ ...rack, hp: i === 0 ? hp(84, 20) : hp(104, 12) })),
+    };
+    api.get.mockImplementation((path) =>
+      Promise.resolve(
+        path === '/api/systems'
+          ? [{ ...systemsResponse[0], hp: hp(188, 32) }, systemsResponse[1]]
+          : plan
+      )
+    );
+    const wrapper = mount(SystemsView, { global: testGlobal() });
+    await flushPromises();
+    expect(wrapper.find('[data-test="hp-1"]').text()).toContain('32 / 188 HP used');
+    expect(wrapper.find('[data-test="hp-1"]').text()).toContain('156 HP free');
+
+    await wrapper.find('[data-test="arrange-1"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-test="plan-hp"]').text()).toContain('32 / 188 HP used');
+    expect(wrapper.find('[data-test="plan-rack-10"]').text()).toContain('20 / 84 HP used');
+  });
+
   // Asking about a system is the whole instrument at once: every module of
   // every rack in it is the scope, and the panel opens from the row.
   it('opens a system s questions from its row and asks with the system in scope', async () => {

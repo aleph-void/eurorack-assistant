@@ -104,6 +104,55 @@ describe('racks API', () => {
     expect(overfull.status).toBe(400);
   });
 
+  it('reports each rack’s HP: the rows’ rails against the modules placed in them', async () => {
+    const { app, db, aliceCookie } = await createTestApp();
+    const { rows: users } = await db.query("SELECT id FROM users WHERE username = 'alice'");
+    const maths = await insertModule(db, users[0].id, { manufacturer: 'Make Noise', name: 'Maths', hp: 20 });
+    const plaits = await insertModule(db, users[0].id, { manufacturer: 'Mutable', name: 'Plaits', hp: 12 });
+    const blind = await insertModule(db, users[0].id, { manufacturer: 'Mystery', name: 'Box' });
+    await db.query('UPDATE modules SET hp = NULL WHERE id = $1', [blind.id]);
+    await db.query('UPDATE rack_modules SET quantity = 2 WHERE module_id = $1', [plaits.id]);
+    const rackId = maths.rack_id;
+
+    // Nothing organized yet: no rails, only the inventory says how big it is.
+    let list = await request(app).get('/api/racks').set('Cookie', aliceCookie);
+    expect(list.body[0].hp).toEqual({
+      capacity_hp: 0,
+      placed_hp: 0,
+      free_hp: 0,
+      inventory_hp: 44,
+      unplaced_hp: 44,
+      unknown_hp: 1,
+    });
+
+    await request(app)
+      .put(`/api/racks/${rackId}/layout`)
+      .set('Cookie', aliceCookie)
+      .send({
+        rows: [
+          { unit: 3, hp: 84, modules: [{ module_id: maths.id }, { module_id: plaits.id }] },
+          { unit: 1, hp: 42, modules: [] },
+        ],
+      });
+    const expected = {
+      capacity_hp: 126,
+      placed_hp: 32,
+      free_hp: 94,
+      inventory_hp: 44,
+      unplaced_hp: 12,
+      unknown_hp: 1,
+    };
+    list = await request(app).get('/api/racks').set('Cookie', aliceCookie);
+    expect(list.body[0].hp).toEqual(expected);
+    const detail = await request(app).get(`/api/racks/${rackId}`).set('Cookie', aliceCookie);
+    expect(detail.body.hp).toEqual(expected);
+    const renamed = await request(app)
+      .put(`/api/racks/${rackId}`)
+      .set('Cookie', aliceCookie)
+      .send({ name: 'big case' });
+    expect(renamed.body.hp).toEqual(expected);
+  });
+
   it('never exposes or mutates another user’s racks', async () => {
     const { app, db, aliceCookie, adminCookie } = await createTestApp();
     const { rows } = await db.query("SELECT id FROM users WHERE username = 'alice'");

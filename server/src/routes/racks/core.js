@@ -5,6 +5,7 @@ import { Router } from 'express';
 import { findRackByName, freePlacement, rackFootprints } from '../../services/racks.js';
 import { carryRackOutputs } from '../../services/studioOutputs.js';
 import { rackDetailJson, rackJson } from '../../services/rackJson.js';
+import { emptyHp, rackHpTotals } from '../../services/rackHp.js';
 import { readableResource, removeShares } from '../../services/sharing.js';
 import { enqueueJob } from '../../jobs/worker.js';
 import { asyncHandler } from '../asyncHandler.js';
@@ -14,6 +15,14 @@ import { ownRack } from './helpers.js';
 export function rackCoreRoutes(db) {
   const { Rack, RackModule, System, SystemOutput, User, Job } = db.models;
   const router = Router();
+
+  // One rack as the list shows it, after a write to it.
+  const rackOut = async (rack) =>
+    rackJson(
+      rack,
+      await RackModule.count({ where: { rack_id: rack.id } }),
+      (await rackHpTotals(db, [rack.id])).get(rack.id) ?? emptyHp()
+    );
 
   router.get('/', asyncHandler(async (req, res) => {
     const racks = await Rack.findAll({
@@ -30,7 +39,8 @@ export function rackCoreRoutes(db) {
         : await RackModule.findAll({ where: { rack_id: racks.map((r) => r.id) } });
     const counts = new Map();
     for (const m of mappings) counts.set(m.rack_id, (counts.get(m.rack_id) ?? 0) + 1);
-    res.json(racks.map((r) => rackJson(r, counts.get(r.id) ?? 0)));
+    const hp = await rackHpTotals(db, racks.map((r) => r.id));
+    res.json(racks.map((r) => rackJson(r, counts.get(r.id) ?? 0, hp.get(r.id) ?? emptyHp())));
   }));
 
   // One rack and what is in it: yours, or one somebody shared with you. This
@@ -80,8 +90,7 @@ export function rackCoreRoutes(db) {
       return res.status(409).json({ error: `you already have a rack named '${name}'` });
     }
     await rack.update({ name });
-    const moduleCount = await RackModule.count({ where: { rack_id: rack.id } });
-    res.json(rackJson(rack, moduleCount));
+    res.json(await rackOut(rack));
   }));
 
   // Put this rack into one of the user's systems, or take it out of the one
@@ -98,7 +107,7 @@ export function rackCoreRoutes(db) {
     if (raw === null || raw === undefined || raw === '') {
       if (leaving !== null) await SystemOutput.destroy({ where: { system_id: leaving, rack_id: rack.id } });
       await rack.update({ system_id: null, system_x: 0, system_y: 0, system_position: 0 });
-      return res.json(rackJson(rack, await RackModule.count({ where: { rack_id: rack.id } })));
+      return res.json(await rackOut(rack));
     }
     const system = await System.findOne({
       where: { id: Number(raw) || 0, user_id: req.user.id },
@@ -127,7 +136,7 @@ export function rackCoreRoutes(db) {
     }
     await rack.update(updates);
     if (joining) await carryRackOutputs(db, rack, system.id);
-    res.json(rackJson(rack, await RackModule.count({ where: { rack_id: rack.id } })));
+    res.json(await rackOut(rack));
   }));
 
   // Deleting a rack removes the rack and its module mappings. The module
