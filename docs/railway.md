@@ -76,6 +76,16 @@ it `server`, because nginx refers to it by name.
   | `POT_PROVIDER_URL` | `http://${{potprovider.RAILWAY_PRIVATE_DOMAIN}}:4416` |
   | `RAILWAY_SHM_SIZE_BYTES` | `268435456` (chromium renders product pages) |
   | `ADMIN_EMAIL` | *(optional; left for the deployer to fill)* the first admin's address |
+  | `PUBLIC_URL` | `https://${{nginx.RAILWAY_PUBLIC_DOMAIN}}` |
+  | `MAIL_FROM` | *(left for the deployer to fill)* a sender address the mail provider has verified |
+  | `RESEND_API_KEY` | *(left for the deployer to fill; or another provider's key — see below)* |
+
+  **Mail.** Railway blocks outbound SMTP below its Pro plan, so the admin
+  page's SMTP account will not connect. Set one email provider's API key
+  instead and mail goes over HTTPS: `RESEND_API_KEY`, `SENDGRID_API_KEY`,
+  `POSTMARK_SERVER_TOKEN`, `MAILGUN_API_KEY` + `MAILGUN_DOMAIN`,
+  `BREVO_API_KEY` or `MAILERSEND_API_KEY` (`docs/accounts.md` → Mail). Without
+  one, address confirmations and password resets are not sent.
 
   `PORT` is stated because Railway otherwise injects its own, and nginx is
   pointed at 3000. The directory variables match the image's defaults; they
@@ -124,8 +134,8 @@ get its code and deploy button:
 2. Open the nginx service's public domain, log in as `admin`, and set a new
    password.
 3. Connect an LLM account (each user's own; see the LLM provider page), and
-   under Admin → Mail set `public_url` to the public domain so links in mail
-   point at it.
+   on Admin → Mail press "Send a test mail to me" to prove the provider key
+   and sender work.
 
 ## Upgrading
 

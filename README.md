@@ -686,7 +686,11 @@ free for public repositories) to turn that on.
   users change their own (current password required) under the Email link in
   the nav, admins change anyone's from the Users page, and either change has to
   be confirmed again. Mail goes out through the SMTP account set on the admin's
-  Mail server page (`/admin/mail`).
+  Mail server page (`/admin/mail`), or through an email provider's API when
+  its key is in the server's environment (`RESEND_API_KEY`,
+  `SENDGRID_API_KEY`, `POSTMARK_SERVER_TOKEN`, `MAILGUN_API_KEY` +
+  `MAILGUN_DOMAIN`, `BREVO_API_KEY`, `MAILERSEND_API_KEY`; see
+  `docs/accounts.md`).
 - Five wrong passwords in a row lock an account; admins lock and unlock
   accounts from the Users page, and only an admin unlocks one.
 - Only admins can create users (always non-admin) and change the LLM config.

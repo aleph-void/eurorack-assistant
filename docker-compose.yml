@@ -71,6 +71,20 @@ services:
       # tokens (services/videos.js). The tv_simply client works without one,
       # so a dead sidecar degrades to a warning, not a failure.
       POT_PROVIDER_URL: http://potprovider:4416
+      # Mail through an email provider's HTTP API instead of the SMTP account
+      # on the admin page (services/mailProviders.js): set ONE key in .env.
+      # MAIL_FROM / PUBLIC_URL fill the admin page's addresses when blank.
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
+      POSTMARK_SERVER_TOKEN: ${POSTMARK_SERVER_TOKEN:-}
+      MAILGUN_API_KEY: ${MAILGUN_API_KEY:-}
+      MAILGUN_DOMAIN: ${MAILGUN_DOMAIN:-}
+      MAILGUN_REGION: ${MAILGUN_REGION:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      MAILERSEND_API_KEY: ${MAILERSEND_API_KEY:-}
     volumes:
       - manuals:/data/manuals
       # Finished rack-export zips; each is deleted after its one download.

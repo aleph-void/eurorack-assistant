@@ -620,7 +620,12 @@ API, PostgreSQL, dockerized (compose: db / server / nginx).
   `public_url` (links in a mail are never built from a Host header), kept in
   `app_config` with the password encrypted at rest and never served back,
   edited at `/admin/mail`, with the transport (nodemailer) as the seam
-  `createApp(db, { mailImpl })` replaces in tests. LOCKING
+  `createApp(db, { mailImpl })` replaces in tests. Where SMTP is blocked
+  (Railway below Pro) ONE environment variable — an email provider's API key
+  (`services/mailProviders.js`: Resend, SendGrid, Postmark, Mailgun, Brevo,
+  MailerSend; `MAIL_PROVIDER` picks when several are set) — sends over HTTPS
+  instead, with `MAIL_FROM` / `PUBLIC_URL` filling the admin page's addresses
+  when they are blank (shown as placeholders, never written to the table). LOCKING
   (`services/accountLock.js`, migration 053): five wrong passwords in a row
   lock the account they were tried against, the admin locks and unlocks by
   hand (`PUT /api/users/:id/lock`), and only the admin unlocks either kind.
