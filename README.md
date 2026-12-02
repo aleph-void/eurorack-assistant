@@ -389,6 +389,19 @@ of `find_manuals.py`, `process_manuals.py`, and `ask.py`.
   it named none) or when the user presses Resume Now on the LLM provider
   page.
 
+## Container images and Railway
+
+Every push to `main` publishes the two images the app runs as to GitHub
+Container Registry (`.github/workflows/publish.yml`), for linux/amd64 and
+linux/arm64:
+
+- `ghcr.io/aleph-void/eurorack-assistant-server` — the API and job worker
+- `ghcr.io/aleph-void/eurorack-assistant-nginx` — the built client and the proxy
+
+Tags are `latest`/`main`, `sha-<short>`, and `1.2.3`/`1.2`/`1` for a `v1.2.3`
+git tag. [docs/railway.md](docs/railway.md) deploys them on Railway as a
+one-click template.
+
 ## Quick start
 
 ```sh

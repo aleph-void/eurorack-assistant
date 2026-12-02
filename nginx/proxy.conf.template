@@ -1,0 +1,46 @@
+# How nginx reaches the API, and what it believes about the hop in front of
+# it. Rendered by the nginx image's entrypoint (envsubst over
+# /etc/nginx/templates/*.template into conf.d/, at the http level, so it
+# survives the TLS override, which replaces default.conf alone). The defaults
+# are set in nginx/Dockerfile and are what docker-compose.yml runs on;
+# docs/railway.md is the deployment that sets them otherwise.
+
+# The resolver is whatever the container's /etc/resolv.conf names
+# (NGINX_ENTRYPOINT_LOCAL_RESOLVERS in the Dockerfile): Docker's embedded DNS
+# under compose, the platform's on Railway. It is here so the upstream below is
+# RE-RESOLVED while nginx runs — a recreated server container (or a Railway
+# redeploy) comes back on a new address, and an upstream resolved once at
+# start would keep sending every request to the old one until nginx restarted.
+resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+
+# The Express server, as an upstream rather than a bare proxy_pass address so
+# nginx keeps connections to it open: without a keepalive pool every proxied
+# request opens a new TCP connection to the server, and a studio page is a
+# few hundred of them. The /api/ location in each vhost names it and clears
+# the Connection header, which is what lets a connection be reused; the two
+# WebSocket locations keep "upgrade" and still point here, since an upgraded
+# connection is never returned to the pool. `resolve` needs the shared zone.
+upstream api {
+    zone api 64k;
+    server ${API_UPSTREAM} resolve;
+    keepalive 32;
+}
+
+# The CLIENT's address. The server's rate limiters key on the last
+# X-Forwarded-For entry nginx adds (trust proxy 1 in server/src/app.js), which
+# is $remote_addr. With nginx facing the internet that is the client; behind
+# a platform edge (Railway) it would be the edge, and every user would share
+# one bucket. So the address the edge reports in X-Real-IP is believed — but
+# only from the networks named here, and the defaults name loopback alone,
+# which no compose client ever arrives from.
+set_real_ip_from ${NGINX_REAL_IP_FROM};
+set_real_ip_from ${NGINX_REAL_IP_FROM6};
+real_ip_header X-Real-IP;
+
+# What the API is told the request's scheme was. $scheme by default — the
+# vhost nginx itself served. Behind an edge that ends TLS it is `https`, set
+# outright rather than read from the request, since a client could send any
+# X-Forwarded-Proto it liked.
+map $host $forwarded_proto {
+    default ${NGINX_FORWARDED_PROTO};
+}

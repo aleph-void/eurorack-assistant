@@ -1,0 +1,83 @@
+name: Publish images
+
+# Pushes the two images the app runs as to GitHub Container Registry:
+#
+#   ghcr.io/<owner>/eurorack-assistant-server   the API + job worker (server/Dockerfile)
+#   ghcr.io/<owner>/eurorack-assistant-nginx    the built client + proxy (nginx/Dockerfile)
+#
+# Tags: `latest` and `main` follow the default branch, `sha-<short>` names
+# every build, and a `v1.2.3` git tag publishes `1.2.3`, `1.2` and `1`. Built
+# for linux/amd64 and linux/arm64 — the two the server Dockerfile's yt-dlp
+# stages still have an upstream binary for. The Railway template
+# (docs/railway.md) deploys these images.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: eurorack-assistant-server
+            context: ./server
+            file: ./server/Dockerfile
+            cache: server
+          - image: eurorack-assistant-nginx
+            context: .
+            file: ./nginx/Dockerfile
+            cache: nginx
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-qemu-action@v4
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=sha
+          labels: |
+            org.opencontainers.image.title=${{ matrix.image }}
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          cache-from: type=gha,scope=publish-${{ matrix.cache }}
+          cache-to: type=gha,mode=max,scope=publish-${{ matrix.cache }}
