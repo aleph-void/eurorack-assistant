@@ -762,6 +762,15 @@ API, PostgreSQL, dockerized (compose: db / server / nginx).
   distinct ones are stored: it is a write anyone on the internet can make.
   `server/tests/csp.test.js` reads the nginx file and holds it to its
   invariants, since no test can run nginx.
+- THE IMAGES RUN OUTSIDE COMPOSE TOO. `.github/workflows/publish.yml` pushes
+  both to GHCR (amd64 + arm64), and `docs/railway.md` deploys them on Railway,
+  where a service has ONE root-owned volume and none is shared. So nginx's
+  upstream, resolver, trusted real-IP networks and forwarded scheme come from
+  env through `nginx/proxy.conf.template` (defaults in `nginx/Dockerfile` are
+  the compose ones; the upstream is re-resolved at run time), and
+  `server/scripts/railway-start.sh` lays `/data` out as root with the image's
+  ownership, creates the admin, and drops to `node` under tini. A new data
+  directory or a new proxy assumption has to be added in both places.
 - Cache policy is set in one place per layer, never ad hoc in a handler:
   `app.js` stamps every `/api` response `private, no-cache` (`no-store` on
   the credential routes), and the routes that stream content-addressed bytes

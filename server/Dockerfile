@@ -38,8 +38,9 @@ FROM node:26-bookworm-slim
 # ffmpeg samples still frames out of attached YouTube videos so the model
 # can look at them (jobs download_video, services/videos.js).
 # sudo lets the unprivileged server drop to the `agent` uid for CLI runs.
+# tini is the init on hosts that have no `init: true` (scripts/railway-start.sh).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends poppler-utils ca-certificates chromium ffmpeg sudo \
+    && apt-get install -y --no-install-recommends poppler-utils ca-certificates chromium ffmpeg sudo tini \
     && rm -rf /var/lib/apt/lists/*
 
 # The yt-dlp binary for this image's architecture (the stages at the top).
