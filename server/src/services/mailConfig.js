@@ -15,9 +15,17 @@
 //
 // services/config.js serves only ITS keys, so the rows written here never
 // ride along on GET /api/config.
+//
+// THE ENVIRONMENT CAN DO ALL OF IT INSTEAD. An email provider's API key
+// (services/mailProviders.js — RESEND_API_KEY, SENDGRID_API_KEY, …) sends
+// over HTTPS in place of the SMTP account, and MAIL_FROM / PUBLIC_URL fill
+// the two addresses when the admin page leaves them blank. What the admin
+// typed wins over the environment; the environment is never written into
+// the table, so changing a variable and redeploying is enough.
 
 import { emailProblem, normalizeEmail } from '../auth.js';
 import { decryptSecrets, encryptSecrets } from './llmAccounts.js';
+import { mailProviderJson, resolveMailProvider } from './mailProviders.js';
 
 export const MAIL_SETTINGS = [
   { key: 'mail_host', label: 'SMTP host', kind: 'text', placeholder: 'smtp.example.com' },
@@ -53,9 +61,25 @@ function parseBoolean(value) {
   return null;
 }
 
-// The stored rows, typed. The password comes back decrypted — this is the
-// server's own reading, for sending; what the admin sees is mailConfigJson().
-export async function getMailConfig(db, { keyOpts = {} } = {}) {
+// An environment address, cleaned by the same rules as a typed one: the value
+// and, when it cannot be used, why.
+function envValue(key, raw) {
+  const text = String(raw ?? '').trim();
+  if (text === '') return { value: '', problem: null };
+  try {
+    return { value: cleanValue(key, text), problem: null };
+  } catch (e) {
+    const name = key === 'mail_from' ? 'MAIL_FROM' : 'PUBLIC_URL';
+    return { value: '', problem: `${name} cannot be used (${e.message.replace(/^Invalid \w+: /, '')})` };
+  }
+}
+
+// The stored rows, typed, with the environment folded in. The password comes
+// back decrypted — this is the server's own reading, for sending; what the
+// admin sees is mailConfigJson(). `mail_from` and `public_url` are what will
+// be USED; `stored` is what the admin typed, `env_defaults` what the
+// environment offers.
+export async function getMailConfig(db, { keyOpts = {}, env = process.env } = {}) {
   const rows = await db.models.AppConfig.findAll();
   const stored = {};
   for (const row of rows) if (MAIL_KEYS.includes(row.key)) stored[row.key] = row.value;
@@ -70,31 +94,52 @@ export async function getMailConfig(db, { keyOpts = {} } = {}) {
     }
   }
   const port = Number(stored.mail_port);
+  const envFrom = envValue('mail_from', env.MAIL_FROM);
+  const envUrl = envValue('public_url', env.PUBLIC_URL);
+  const { provider, problem: providerProblem } = resolveMailProvider(env);
   return {
     mail_host: stored.mail_host || '',
     mail_port: Number.isInteger(port) && port > 0 ? port : 587,
     mail_secure: parseBoolean(stored.mail_secure) === true,
     mail_user: stored.mail_user || '',
     mail_password: password,
-    mail_from: stored.mail_from || '',
-    public_url: stored.public_url || '',
+    mail_from: stored.mail_from || envFrom.value,
+    public_url: stored.public_url || envUrl.value,
+    // How mail goes: null is the SMTP account above.
+    provider,
+    stored: { mail_from: stored.mail_from || '', public_url: stored.public_url || '' },
+    env_defaults: { mail_from: envFrom.value, public_url: envUrl.value },
+    env_problems: [
+      providerProblem,
+      stored.mail_from ? null : envFrom.problem,
+      stored.public_url ? null : envUrl.problem,
+    ].filter(Boolean),
   };
 }
 
 // Why nothing can be sent yet, or null when it can.
 export function mailConfigProblem(config) {
-  if (!config.mail_host) return 'the SMTP host is not set';
+  if (config.env_problems?.length) return config.env_problems[0];
+  if (!config.provider && !config.mail_host) {
+    return 'the SMTP host is not set, and no email provider API key (such as RESEND_API_KEY) is in the environment';
+  }
   if (!config.mail_from) return 'the From address is not set';
   if (!config.public_url) return 'the public address of this app is not set';
   return null;
 }
 
 // The admin's view: every setting but the password, and whether one is kept.
+// The address fields are what the admin TYPED, so saving the page never
+// copies an environment value into the table; `env_defaults` is what stands
+// in for a blank one, and `provider` says when SMTP is not in use at all.
 export function mailConfigJson(config) {
-  const { mail_password, ...rest } = config;
+  const { mail_password, provider, stored, env_problems: _envProblems, ...rest } = config;
   return {
     ...rest,
+    mail_from: stored?.mail_from ?? config.mail_from,
+    public_url: stored?.public_url ?? config.public_url,
     mail_password_set: mail_password !== '',
+    provider: mailProviderJson(provider),
     problem: mailConfigProblem(config),
     settings: MAIL_SETTINGS,
   };
@@ -160,7 +205,7 @@ function cleanValue(key, raw) {
 // Writes the settings given and leaves the rest. The password is the one
 // field where "not mentioned" and "blank" differ: undefined keeps the stored
 // one, '' removes it, anything else replaces it.
-export async function setMailConfig(db, updates, { keyOpts = {} } = {}) {
+export async function setMailConfig(db, updates, { keyOpts = {}, env = process.env } = {}) {
   const { AppConfig } = db.models;
   const writes = {};
   for (const [key, raw] of Object.entries(updates || {})) {
@@ -178,5 +223,5 @@ export async function setMailConfig(db, updates, { keyOpts = {} } = {}) {
     const [updated] = await AppConfig.update({ value }, { where: { key } });
     if (updated === 0) await AppConfig.create({ key, value });
   }
-  return getMailConfig(db, { keyOpts });
+  return getMailConfig(db, { keyOpts, env });
 }
