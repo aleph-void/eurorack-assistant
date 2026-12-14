@@ -53,7 +53,8 @@ API, PostgreSQL, dockerized (compose: db / server / nginx).
   by FK their modules, rows and exits), every patch of the owner's made from
   the system or one of its racks, and the owner's PRIVATE rows about any of
   that: notes, questions (follow-ups with their root), bench captures and
-  clips, recordings, uploaded documents, videos, links, shares, the jobs of
+  clips, recordings, uploaded documents, videos, links, firmware history,
+  shares, the jobs of
   moved questions and the model's live work on moved patches. A module is a
   shared record, so what is transferred about one is those private rows,
   and they go when the module stands in the system and in NO rack the old
@@ -113,7 +114,7 @@ API, PostgreSQL, dockerized (compose: db / server / nginx).
   `/modules/:id` is the front plate and the summary; `/components`,
   `/values`, `/parameters`, `/normalizations`, `/switches`, `/routes`,
   `/pairs`, `/expanders`, `/bridges`, `/documents`, `/videos`, `/audio`,
-  `/links`, `/scope`, `/notes` and `/questions` are the rest. EVERY COMPONENT TYPE ALSO HAS A PAGE OF ITS OWN — the list of
+  `/links`, `/firmware`, `/scope`, `/notes` and `/questions` are the rest. EVERY COMPONENT TYPE ALSO HAS A PAGE OF ITS OWN — the list of
   all of a module's components is a page you scroll rather than read, while
   "the knobs" is a page you can take in: `/jacks/input`, `/jacks/output`,
   `/jacks/bidirectional` for the things a cable goes in, `/parts/<type>`
@@ -700,6 +701,16 @@ API, PostgreSQL, dockerized (compose: db / server / nginx).
   the PERFORMANCE SHEET — the grid with each part headed by what plays it
   here) and `/patches/:id/compositions` (the same pairs from the patch's
   side, in its nav drawer).
+- FIRMWARE IS A HISTORY, NOT A COLUMN (`module_firmware`, migration 056,
+  `services/moduleFirmware.js`, `routes/modules/firmware.js`). Which version
+  a module runs is a fact about the USER'S module — the module record is
+  shared — so each row is private to its user, like a note. Recording an
+  update ADDS a row (version, the day it went on, a note) and rewrites
+  nothing; the newest by `installed_at` is the current version and the rest
+  are what it ran before. `GET /api/modules/:id` serves the history as
+  `firmware`, newest first; the header badges the current one, the page is
+  `/modules/:id/firmware`, and `answerQuestion()` tells the model which
+  version each module in scope is on.
 - A LINK IS AN ADDRESS, NOT A DOCUMENT. `resource_links` hangs one off exactly
   one module, patch, rack or system (a CHECK, not a habit), private to the user
   the way a note or an uploaded document is — a module record is shared by

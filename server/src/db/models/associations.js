@@ -15,6 +15,7 @@ export function associate(m) {
     Manual,
     ManualDocument,
     ModuleVideo,
+    ModuleFirmware,
     ModulePanel,
     ModulePanelComponent,
     System,
@@ -314,6 +315,10 @@ export function associate(m) {
   ScopeClip.belongsTo(Patch, { foreignKey: 'patch_id' });
   ScopeClip.hasMany(ScopeClipChannel, { foreignKey: 'clip_id' });
   ScopeClipChannel.belongsTo(ScopeClip, { foreignKey: 'clip_id' });
+
+  // A user's firmware history on a module (migration 056).
+  ModuleFirmware.belongsTo(User, { foreignKey: 'user_id' });
+  ModuleFirmware.belongsTo(Module, { foreignKey: 'module_id' });
 
   AudioRecording.belongsTo(User, { foreignKey: 'user_id' });
   AudioRecording.belongsTo(Module, { foreignKey: 'module_id' });
