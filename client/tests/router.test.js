@@ -75,6 +75,8 @@ describe('detail sub-pages', () => {
       'documents',
       'links',
       'expanders',
+      // The firmware the user's module runs, and the versions before it.
+      'firmware',
       // The three kinds of jack are three pages over one view, so the kind is
       // in the path rather than in three near-identical route definitions —
       // and every other component type is the same view again, addressed by

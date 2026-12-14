@@ -87,6 +87,11 @@ describe('transferring a system', () => {
 
     await db.models.ResourceLink.create({ user_id: alice, system_id: system.id, url: 'https://a.test/' });
     await db.models.ResourceLink.create({ user_id: alice, module_id: plaits.id, url: 'https://b.test/' });
+    // Firmware on Maths (the system's alone) moves; on Plaits (also on the
+    // bench) it stays with Alice.
+    await post(`/api/modules/${maths.id}/firmware`, { version: '1.1', installed_on: '2025-01-02' });
+    await post(`/api/modules/${maths.id}/firmware`, { version: '1.2', installed_on: '2025-06-01' });
+    await post(`/api/modules/${plaits.id}/firmware`, { version: '1.2' });
     await db.models.Share.create({ resource_type: 'patch', resource_id: systemPatch.id, owner_id: alice, user_id: bob });
     await db.models.Share.create({ resource_type: 'patch', resource_id: systemPatch.id, owner_id: alice, user_id: null });
 
@@ -183,6 +188,7 @@ describe('transferring a system', () => {
       // The system question, its follow-up and the Maths question.
       questions: 3,
       links: 1,
+      firmware: 2,
       // The share with Bob is spent; the share with everyone is re-owned.
       shares: 2,
     });

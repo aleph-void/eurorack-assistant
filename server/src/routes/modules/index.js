@@ -10,6 +10,7 @@ import { moduleParameterRoutes } from './parameters.js';
 import { modulePanelRoutes } from './panel.js';
 import { moduleManualRoutes } from './manuals.js';
 import { moduleVideoRoutes } from './videos.js';
+import { moduleFirmwareRoutes } from './firmware.js';
 
 // /api/modules, one router per sub-resource. A request falls through the
 // sub-routers in order until one matches; every route sits behind the same
@@ -33,6 +34,7 @@ export function moduleRoutes(
   router.use(moduleBridgeRoutes(db));
   router.use(moduleComponentRoutes(db));
   router.use(moduleParameterRoutes(db));
+  router.use(moduleFirmwareRoutes(db));
   router.use(modulePanelRoutes(db, { panelsDir, fetchImpl }));
   router.use(moduleManualRoutes(db, { manualsDir }));
   router.use(moduleVideoRoutes(db, { videosDir, fetchImpl, runImpl }));

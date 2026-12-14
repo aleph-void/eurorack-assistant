@@ -16,7 +16,8 @@
 //   patch, and every composition whose every mapped patch goes;
 // - a MODULE is a shared record with no owner, so what is transferred about
 //   one is the old owner's PRIVATE rows on it: notes, questions, uploaded
-//   documents, videos, bench captures and clips, recordings, links. Those go
+//   documents, videos, bench captures and clips, recordings, links, firmware
+//   history. Those go
 //   when the module stands in the system and in NO rack the old owner keeps
 //   — the moment the racks change hands, such a module is out of the old
 //   owner's sight, so their notes on it would be stranded; a module they
@@ -249,6 +250,9 @@ export async function transferSystem(db, system, toUserId) {
         link.system_id === system.id ||
         (link.rack_id !== null && rackIdSet.has(link.rack_id))
     );
+    const firmware = (await byOwner(m.ModuleFirmware, ['id', 'module_id'])).filter((row) =>
+      moduleIds.has(row.module_id)
+    );
     const documents = (await byOwner(m.Manual, ['id', 'module_id'])).filter((manual) =>
       moduleIds.has(manual.module_id)
     );
@@ -318,6 +322,7 @@ export async function transferSystem(db, system, toUserId) {
       clips: await reown(m.ScopeClip, ids(clips), toUserId, transaction),
       recordings: await reown(m.AudioRecording, ids(recordings), toUserId, transaction),
       links: await reown(m.ResourceLink, ids(links), toUserId, transaction),
+      firmware: await reown(m.ModuleFirmware, ids(firmware), toUserId, transaction),
       videos: await reown(m.ModuleVideo, ids(videos), toUserId, transaction),
       documents: await reown(m.Manual, ids(documents), toUserId, transaction),
       shares: 0,

@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { extractJsonArray } from './json.js';
+import { firmwareByModule, firmwareSummary } from './moduleFirmware.js';
 import { capturePath, captureTextDocument } from './captures.js';
 import { audioTextDocument, waveformPath } from './audio.js';
 import { loadPatchDetail } from './patchDetail.js';
@@ -646,6 +647,19 @@ export async function answerQuestion(
     answerPrompt +=
       `\n\nThe modules in scope have these normalled (default, unpatched) connections; ` +
       `account for them when tracing the signal path:\n${normalizationLines.join('\n')}\n\n`;
+  }
+  // A digital module's behaviour is its firmware's: what a knob does and
+  // which modes exist change between versions, so the versions the user
+  // recorded go in front of the model with the question.
+  const firmwareLines = firmwareSummary(
+    scoped,
+    await firmwareByModule(db, question.user_id, scoped.map((m) => m.id))
+  );
+  if (firmwareLines.length > 0) {
+    answerPrompt +=
+      `\n\nThe user's modules are running this firmware (the version installed now, then any ` +
+      `earlier ones); where behaviour differs between versions, answer for the installed one ` +
+      `and say so:\n${firmwareLines.join('\n')}\n\n`;
   }
   answerPrompt += `Format your answer as markdown.\n\nQuestion: ${question.prompt}`;
 
