@@ -8,6 +8,7 @@ import ResourceLinks from '../components/ResourceLinks.vue';
 import QuestionsPanel from '../components/QuestionsPanel.vue';
 import OutputsEditor from '../components/racks/OutputsEditor.vue';
 import HpGauge from '../components/racks/HpGauge.vue';
+import { capturePointer, releasePointer } from '../pointerCapture.js';
 
 // A system is a group of racks patched together as one instrument. This page
 // lists them, assigns racks in and out, and arranges the racks of one system
@@ -334,7 +335,7 @@ function startResize(edge, event) {
     keepHeight: Number(plan.value.floor_height) || 9,
   };
   draftFloor.value = { width: planExtent.value.width, height: planExtent.value.height };
-  event.currentTarget.setPointerCapture?.(event.pointerId);
+  capturePointer(event.currentTarget, event.pointerId);
 }
 
 function moveResize(event) {
@@ -357,7 +358,7 @@ async function endResize(event) {
   const held = resizing.value;
   const draft = draftFloor.value;
   resizing.value = null;
-  event.currentTarget.releasePointerCapture?.(event.pointerId);
+  releasePointer(event.currentTarget, event.pointerId);
   // Keep the drawn size until the save comes back, so the floor does not
   // snap back to its old size for a frame.
   try {

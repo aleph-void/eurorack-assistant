@@ -12,6 +12,7 @@ import { computed, ref, watch } from 'vue';
 import ComponentLegend from './ComponentLegend.vue';
 import { componentColor } from '../componentTypes.js';
 import { panelThumbUrl, placementFraction } from '../panelLayout.js';
+import { capturePointer } from '../pointerCapture.js';
 
 // Every marker is drawn in the colour of ITS COMPONENT TYPE, so the picture
 // says what each thing is as well as where it is. What the viewer still
@@ -175,7 +176,7 @@ function fractionAt(event) {
 function startDrag(marker, event) {
   if (!props.editable || marker.id == null) return;
   event.preventDefault();
-  event.currentTarget.setPointerCapture?.(event.pointerId);
+  capturePointer(event.currentTarget, event.pointerId);
   const at = fractionAt(event) ?? {
     fx: marker.cx / width.value,
     fy: marker.cy / props.height,
