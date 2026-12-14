@@ -389,6 +389,19 @@ of `find_manuals.py`, `process_manuals.py`, and `ask.py`.
   it named none) or when the user presses Resume Now on the LLM provider
   page.
 
+## Container images and Railway
+
+Every push to `main` publishes the two images the app runs as to GitHub
+Container Registry (`.github/workflows/publish.yml`), for linux/amd64 and
+linux/arm64:
+
+- `ghcr.io/aleph-void/eurorack-assistant-server` — the API and job worker
+- `ghcr.io/aleph-void/eurorack-assistant-nginx` — the built client and the proxy
+
+Tags are `latest`/`main`, `sha-<short>`, and `1.2.3`/`1.2`/`1` for a `v1.2.3`
+git tag. [docs/railway.md](docs/railway.md) deploys them on Railway as a
+one-click template.
+
 ## Quick start
 
 ```sh
@@ -673,7 +686,11 @@ free for public repositories) to turn that on.
   users change their own (current password required) under the Email link in
   the nav, admins change anyone's from the Users page, and either change has to
   be confirmed again. Mail goes out through the SMTP account set on the admin's
-  Mail server page (`/admin/mail`).
+  Mail server page (`/admin/mail`), or through an email provider's API when
+  its key is in the server's environment (`RESEND_API_KEY`,
+  `SENDGRID_API_KEY`, `POSTMARK_SERVER_TOKEN`, `MAILGUN_API_KEY` +
+  `MAILGUN_DOMAIN`, `BREVO_API_KEY`, `MAILERSEND_API_KEY`; see
+  `docs/accounts.md`).
 - Five wrong passwords in a row lock an account; admins lock and unlock
   accounts from the Users page, and only an admin unlocks one.
 - Only admins can create users (always non-admin) and change the LLM config.

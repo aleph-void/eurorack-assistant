@@ -398,5 +398,21 @@ export function defineModulesModels(define) {
     { tableName: 'module_parameter_options', createdAt: 'created_at', updatedAt: false }
   );
 
-  return { Module, Manual, ManualDocument, ModuleVideo, ModulePanel, ModulePanelComponent, ModuleComponent, ComponentNormalization, ModuleExpander, ModuleBridge, ModuleBridgeJack, ModulePathHint, ComponentPair, ComponentSwitch, ComponentSwitchStep, ComponentMultGroup, ComponentRoute, ComponentValue, ModuleParameter, ModuleParameterOption };
+  // The firmware a user has had on a module (migration 056): one row per
+  // version they recorded, private to them like a note. The newest by
+  // installed_at is what the module is running now.
+  const ModuleFirmware = define(
+    'ModuleFirmware',
+    {
+      id,
+      user_id: { type: DataTypes.INTEGER, allowNull: false },
+      module_id: { type: DataTypes.INTEGER, allowNull: false },
+      version: { type: DataTypes.TEXT, allowNull: false },
+      installed_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
+      notes: { type: DataTypes.TEXT },
+    },
+    { tableName: 'module_firmware', createdAt: 'created_at', updatedAt: 'updated_at' }
+  );
+
+  return { Module, Manual, ManualDocument, ModuleVideo, ModuleFirmware, ModulePanel, ModulePanelComponent, ModuleComponent, ComponentNormalization, ModuleExpander, ModuleBridge, ModuleBridgeJack, ModulePathHint, ComponentPair, ComponentSwitch, ComponentSwitchStep, ComponentMultGroup, ComponentRoute, ComponentValue, ModuleParameter, ModuleParameterOption };
 }

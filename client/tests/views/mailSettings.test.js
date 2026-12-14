@@ -105,3 +105,25 @@ describe('MailSettingsView', () => {
     expect(wrapper.find('[data-test="error"]').text()).toContain('mail_port');
   });
 });
+
+describe('MailSettingsView with a provider in the environment', () => {
+  it('names the provider, hides the SMTP account and shows the environment addresses as placeholders', async () => {
+    api.get.mockResolvedValue({
+      ...empty,
+      provider: { id: 'resend', label: 'Resend', env: ['RESEND_API_KEY'] },
+      env_defaults: { mail_from: 'env@example.org', public_url: 'https://env.example.org' },
+      problem: null,
+    });
+    const wrapper = mount(MailSettingsView, { global: testGlobal() });
+    await flushPromises();
+    expect(wrapper.find('[data-test="provider"]').text()).toContain('Resend');
+    expect(wrapper.find('[data-test="provider"]').text()).toContain('RESEND_API_KEY');
+    expect(wrapper.find('[data-test="host"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="password"]').exists()).toBe(false);
+    const from = wrapper.find('[data-test="from"]');
+    expect(from.element.value).toBe('');
+    expect(from.attributes('placeholder')).toBe('env@example.org');
+    expect(wrapper.find('[data-test="public-url"]').attributes('placeholder')).toBe('https://env.example.org');
+    expect(wrapper.find('[data-test="send-test"]').attributes('disabled')).toBeUndefined();
+  });
+});

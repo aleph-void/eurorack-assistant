@@ -117,6 +117,33 @@ They live in the `app_config` table like the rest of the configuration, but
 the password masked as `mail_password_set`. `POST /api/config/mail/test`
 sends a test mail to the admin's own address. The page is `/admin/mail`.
 
+### Sending through a provider instead of SMTP
+
+Some hosts close outbound SMTP (Railway, below its Pro plan), so the server
+can also send over an email provider's HTTPS API
+(`server/src/services/mailProviders.js`). Setting ONE environment variable
+switches it on; nothing is stored in the database and the key is never
+served:
+
+| provider | variables |
+| --- | --- |
+| Resend | `RESEND_API_KEY` |
+| SendGrid | `SENDGRID_API_KEY` |
+| Postmark | `POSTMARK_SERVER_TOKEN` (optional `POSTMARK_MESSAGE_STREAM`, default `outbound`) |
+| Mailgun | `MAILGUN_API_KEY` + `MAILGUN_DOMAIN` (optional `MAILGUN_REGION=eu`) |
+| Brevo | `BREVO_API_KEY` |
+| MailerSend | `MAILERSEND_API_KEY` |
+
+The first one in that order whose variables are set wins; `MAIL_PROVIDER`
+names one outright (`smtp` keeps the admin page's account even with a key
+set). `MAIL_FROM` and `PUBLIC_URL` stand in for `mail_from` / `public_url`
+when the admin page leaves them blank — what the admin typed wins, and the
+environment values are shown as placeholders rather than copied into the
+table, so a redeploy with new values takes effect. The From address must be
+one the provider has verified for the account. With a provider in use the
+admin page hides the SMTP fields and names the provider; the test-mail
+button proves it the same way.
+
 `sendMail()` never throws for a mail that did not go: it answers
 `{ sent, problem }`, so a change of address is recorded even when the mail
 server is down or not yet set up. The transport is nodemailer, loaded on

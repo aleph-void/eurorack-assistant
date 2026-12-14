@@ -14,6 +14,7 @@ const ModuleComponentsView = () => import('./views/ModuleComponentsView.vue');
 const ModuleComponentTypeView = () => import('./views/ModuleComponentTypeView.vue');
 const ModuleValuesView = () => import('./views/ModuleValuesView.vue');
 const ModuleParametersView = () => import('./views/ModuleParametersView.vue');
+const ModuleFirmwareView = () => import('./views/ModuleFirmwareView.vue');
 const ModuleNormalizationsView = () => import('./views/ModuleNormalizationsView.vue');
 const ModuleSwitchesView = () => import('./views/ModuleSwitchesView.vue');
 const ModuleRoutesView = () => import('./views/ModuleRoutesView.vue');
@@ -126,6 +127,13 @@ export const routes = [
     path: '/modules/:id/parameters',
     name: 'module-parameters',
     component: ModuleParametersView,
+    props: true,
+  },
+  // The firmware the user's module is running, and the versions before it.
+  {
+    path: '/modules/:id/firmware',
+    name: 'module-firmware',
+    component: ModuleFirmwareView,
     props: true,
   },
   {

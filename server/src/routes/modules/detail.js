@@ -6,6 +6,7 @@ import { readableIds } from '../../services/sharing.js';
 import { videoJson } from '../../services/videos.js';
 import { clipJson } from '../../services/clips.js';
 import { parametersByModule } from '../../services/moduleParameters.js';
+import { firmwareByModule } from '../../services/moduleFirmware.js';
 import { requireOwnedModule } from './helpers.js';
 import {
   componentJson,
@@ -112,6 +113,9 @@ export function moduleDetailRoutes(db) {
       // Panels this module's manual named that are not linked to a module
       // record — usually because the expander has not been imported yet.
       expanderSuggestions,
+      // The firmware versions the user has had on this module, newest (the
+      // one it runs now) first. Private per user, like the notes.
+      firmwareByModuleId,
     ] = await Promise.all([
       ModuleComponent.findAll({
         where: { module_id: module.id },
@@ -232,6 +236,7 @@ export function moduleDetailRoutes(db) {
       }),
       loadPanels(db, [module.id]),
       unlinkedExpanderHints(db, module),
+      firmwareByModule(db, req.user.id, [module.id]),
     ]);
     const parameters = parametersByModuleId.get(module.id) ?? [];
     const sharedDocumentIds = new Set(sharedDocumentIdList);
@@ -439,6 +444,7 @@ export function moduleDetailRoutes(db) {
         ...moduleNotes.map((nm) => noteJson(nm.Note, null)),
         ...componentNotes.map((nc) => noteJson(nc.Note, nc.component_id)),
       ],
+      firmware: firmwareByModuleId.get(module.id) ?? [],
     });
   }));
 

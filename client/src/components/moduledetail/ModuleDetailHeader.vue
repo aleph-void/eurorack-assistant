@@ -49,6 +49,7 @@ function moduleCounts(m) {
   // Bench clips appear on the videos page beside the imported videos.
   counts.videos = (m.videos || []).length + (m.clips || []).length;
   counts.notes = (m.notes || []).length;
+  counts.firmware = (m.firmware || []).length;
   return counts;
 }
 
@@ -215,6 +216,17 @@ const nextModuleHref = computed(() =>
       <template v-if="module.hp">
         &nbsp;
         <span class="badge" data-test="module-hp">{{ module.hp }}HP</span>
+      </template>
+      <template v-if="module.firmware?.length">
+        &nbsp;
+        <RouterLink
+          :to="`/modules/${moduleId}/firmware`"
+          class="badge"
+          title="The firmware recorded as installed on your module"
+          data-test="module-firmware"
+        >
+          firmware {{ module.firmware[0].version }}
+        </RouterLink>
       </template>
     </p>
     <p v-if="module.racks?.length" class="muted" data-test="racks">

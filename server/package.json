@@ -21,20 +21,20 @@
   "dependencies": {
     "cookie-parser": "^1.4.6",
     "express": "^5.3.0",
-    "express-rate-limit": "^8.7.5",
+    "express-rate-limit": "^8.7.6",
     "ipaddr.js": "^2.5.0",
-    "nodemailer": "^10.6.1",
+    "nodemailer": "^10.6.6",
     "pg": "^8.23.1",
     "sequelize": "^6.37.8",
-    "sharp": "^0.35.5",
-    "ws": "^8.23.0"
+    "sharp": "^0.35.6",
+    "ws": "^8.23.2"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
-    "eslint": "^10.15.0",
-    "globals": "^17.14.0",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
     "moment": "^2.31.0",
     "pg-mem": "^3.0.14",
     "supertest": "^7.3.2",

@@ -53,7 +53,8 @@ API, PostgreSQL, dockerized (compose: db / server / nginx).
   by FK their modules, rows and exits), every patch of the owner's made from
   the system or one of its racks, and the owner's PRIVATE rows about any of
   that: notes, questions (follow-ups with their root), bench captures and
-  clips, recordings, uploaded documents, videos, links, shares, the jobs of
+  clips, recordings, uploaded documents, videos, links, firmware history,
+  shares, the jobs of
   moved questions and the model's live work on moved patches. A module is a
   shared record, so what is transferred about one is those private rows,
   and they go when the module stands in the system and in NO rack the old
@@ -113,7 +114,7 @@ API, PostgreSQL, dockerized (compose: db / server / nginx).
   `/modules/:id` is the front plate and the summary; `/components`,
   `/values`, `/parameters`, `/normalizations`, `/switches`, `/routes`,
   `/pairs`, `/expanders`, `/bridges`, `/documents`, `/videos`, `/audio`,
-  `/links`, `/scope`, `/notes` and `/questions` are the rest. EVERY COMPONENT TYPE ALSO HAS A PAGE OF ITS OWN — the list of
+  `/links`, `/firmware`, `/scope`, `/notes` and `/questions` are the rest. EVERY COMPONENT TYPE ALSO HAS A PAGE OF ITS OWN — the list of
   all of a module's components is a page you scroll rather than read, while
   "the knobs" is a page you can take in: `/jacks/input`, `/jacks/output`,
   `/jacks/bidirectional` for the things a cable goes in, `/parts/<type>`
@@ -620,7 +621,12 @@ API, PostgreSQL, dockerized (compose: db / server / nginx).
   `public_url` (links in a mail are never built from a Host header), kept in
   `app_config` with the password encrypted at rest and never served back,
   edited at `/admin/mail`, with the transport (nodemailer) as the seam
-  `createApp(db, { mailImpl })` replaces in tests. LOCKING
+  `createApp(db, { mailImpl })` replaces in tests. Where SMTP is blocked
+  (Railway below Pro) ONE environment variable — an email provider's API key
+  (`services/mailProviders.js`: Resend, SendGrid, Postmark, Mailgun, Brevo,
+  MailerSend; `MAIL_PROVIDER` picks when several are set) — sends over HTTPS
+  instead, with `MAIL_FROM` / `PUBLIC_URL` filling the admin page's addresses
+  when they are blank (shown as placeholders, never written to the table). LOCKING
   (`services/accountLock.js`, migration 053): five wrong passwords in a row
   lock the account they were tried against, the admin locks and unlocks by
   hand (`PUT /api/users/:id/lock`), and only the admin unlocks either kind.
@@ -695,6 +701,16 @@ API, PostgreSQL, dockerized (compose: db / server / nginx).
   the PERFORMANCE SHEET — the grid with each part headed by what plays it
   here) and `/patches/:id/compositions` (the same pairs from the patch's
   side, in its nav drawer).
+- FIRMWARE IS A HISTORY, NOT A COLUMN (`module_firmware`, migration 056,
+  `services/moduleFirmware.js`, `routes/modules/firmware.js`). Which version
+  a module runs is a fact about the USER'S module — the module record is
+  shared — so each row is private to its user, like a note. Recording an
+  update ADDS a row (version, the day it went on, a note) and rewrites
+  nothing; the newest by `installed_at` is the current version and the rest
+  are what it ran before. `GET /api/modules/:id` serves the history as
+  `firmware`, newest first; the header badges the current one, the page is
+  `/modules/:id/firmware`, and `answerQuestion()` tells the model which
+  version each module in scope is on.
 - A LINK IS AN ADDRESS, NOT A DOCUMENT. `resource_links` hangs one off exactly
   one module, patch, rack or system (a CHECK, not a habit), private to the user
   the way a note or an uploaded document is — a module record is shared by
@@ -762,6 +778,15 @@ API, PostgreSQL, dockerized (compose: db / server / nginx).
   distinct ones are stored: it is a write anyone on the internet can make.
   `server/tests/csp.test.js` reads the nginx file and holds it to its
   invariants, since no test can run nginx.
+- THE IMAGES RUN OUTSIDE COMPOSE TOO. `.github/workflows/publish.yml` pushes
+  both to GHCR (amd64 + arm64), and `docs/railway.md` deploys them on Railway,
+  where a service has ONE root-owned volume and none is shared. So nginx's
+  upstream, resolver, trusted real-IP networks and forwarded scheme come from
+  env through `nginx/proxy.conf.template` (defaults in `nginx/Dockerfile` are
+  the compose ones; the upstream is re-resolved at run time), and
+  `server/scripts/railway-start.sh` lays `/data` out as root with the image's
+  ownership, creates the admin, and drops to `node` under tini. A new data
+  directory or a new proxy assumption has to be added in both places.
 - Cache policy is set in one place per layer, never ad hoc in a handler:
   `app.js` stamps every `/api` response `private, no-cache` (`no-store` on
   the credential routes), and the routes that stream content-addressed bytes
