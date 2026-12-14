@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Eurorack Assistant mark</title>
+  <desc id="desc">The Aleph Void symbol in a Eurorack case: rack rails, panel seams and a patch cable between two jacks.</desc>
+  <defs>
+    <linearGradient id="void-bg" x1="128" y1="80" x2="896" y2="944" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#16161f"/>
+      <stop offset="0.62" stop-color="#0a0a0f"/>
+      <stop offset="1" stop-color="#12121a"/>
+    </linearGradient>
+    <radialGradient id="accent-glow" cx="50%" cy="38%" r="65%">
+      <stop offset="0" stop-color="#8b5cf6" stop-opacity="0.48"/>
+      <stop offset="0.45" stop-color="#6d28d9" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#6d28d9" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="soft-glow" x="-24%" y="-24%" width="148%" height="148%">
+      <feGaussianBlur stdDeviation="18" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <path id="aleph-mark" fill-rule="evenodd" d="M 74 24 L 69 29 L 65 36 L 65 39 L 64 40 L 65 49 L 67 52 L 67 54 L 69 56 L 72 62 L 76 66 L 76 67 L 91 82 L 93 83 L 93 84 L 81 92 L 70 103 L 65 113 L 65 124 L 70 134 L 70 136 L 72 139 L 72 142 L 73 143 L 73 145 L 70 152 L 66 156 L 66 162 L 67 164 L 103 164 L 108 155 L 109 147 L 108 146 L 108 143 L 106 138 L 101 131 L 89 118 L 85 110 L 85 104 L 88 98 L 93 93 L 98 90 L 100 90 L 134 125 L 134 126 L 140 132 L 140 133 L 153 148 L 165 165 L 168 164 L 173 159 L 176 154 L 176 152 L 177 151 L 177 139 L 172 130 L 157 113 L 153 107 L 152 102 L 151 101 L 151 89 L 152 88 L 152 84 L 153 83 L 154 77 L 156 73 L 162 67 L 168 67 L 169 68 L 171 68 L 173 70 L 175 69 L 175 65 L 176 64 L 176 43 L 174 39 L 168 35 L 159 34 L 158 32 L 157 33 L 148 32 L 144 30 L 141 27 L 141 23 L 139 23 L 134 29 L 131 36 L 131 42 L 130 43 L 131 54 L 133 58 L 137 62 L 141 64 L 144 64 L 145 66 L 146 65 L 150 65 L 151 66 L 151 68 L 147 72 L 143 78 L 143 80 L 141 83 L 141 86 L 140 87 L 140 92 L 139 93 L 137 93 L 100 54 L 100 53 L 95 48 L 95 47 L 85 35 L 79 26 L 78 23 Z"/>
+    <g id="jack">
+      <circle r="48" fill="#12121a" stroke="#a1a1aa" stroke-width="8"/>
+      <circle r="24" fill="#0a0a0f" stroke="#2e2e42" stroke-width="3"/>
+    </g>
+  </defs>
+
+  <rect width="1024" height="1024" rx="96" fill="url(#void-bg)"/>
+  <rect x="30" y="30" width="964" height="964" rx="74" fill="none" stroke="#6d28d9" stroke-width="18"/>
+  <rect x="54" y="54" width="916" height="916" rx="54" fill="none" stroke="#1e1e2e" stroke-width="3"/>
+  <circle cx="512" cy="392" r="390" fill="url(#accent-glow)"/>
+
+
+
+  <g transform="translate(160 60) scale(2.95)" filter="url(#soft-glow)">
+    <use href="#aleph-mark" fill="#8b5cf6"/>
+  </g>
+
+  <!-- the patch: one cable sagging between two jacks -->
+  <use href="#jack" x="270" y="760"/>
+  <use href="#jack" x="754" y="820"/>
+  <path d="M270 760 C290 930 670 940 754 820" fill="none" stroke="#0a0a0f" stroke-width="34" stroke-linecap="round" opacity="0.6"/>
+  <path d="M270 760 C290 930 670 940 754 820" fill="none" stroke="#8b5cf6" stroke-width="26" stroke-linecap="round"/>
+  <path d="M276 778 C298 912 662 920 744 838" fill="none" stroke="#e4e4e7" stroke-width="4" stroke-linecap="round" opacity="0.45"/>
+  <circle cx="270" cy="760" r="28" fill="#6d28d9" stroke="#e4e4e7" stroke-width="7"/>
+  <circle cx="754" cy="820" r="28" fill="#6d28d9" stroke="#e4e4e7" stroke-width="7"/>
+
+</svg>

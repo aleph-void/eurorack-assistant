@@ -200,9 +200,6 @@ pre {
 .topbar .brand-mark {
   height: 2.1rem;
   width: 2.1rem;
-  border-radius: 6px;
-  border: 2px solid var(--accent);
-  background: #fff;
   flex-shrink: 0;
 }
 .topbar .brand-name {
@@ -744,9 +741,6 @@ details.expander > .expander-body {
 .login-mark {
   width: 5.5rem;
   height: 5.5rem;
-  border-radius: 10px;
-  border: 2px solid var(--accent);
-  background: #fff;
 }
 .login-panel button {
   width: 100%;

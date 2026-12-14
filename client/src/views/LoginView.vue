@@ -29,7 +29,7 @@ async function submit() {
 <template>
   <!-- The only page without the top bar, so it carries the mark itself. -->
   <div class="panel login-panel">
-    <img class="login-mark" src="/logo-white.svg" alt="Aleph Void" />
+    <img class="login-mark" src="/brand/eurorack-assistant-mark.svg" alt="" />
     <h1>Eurorack Assistant</h1>
     <p class="muted">Log in to your rack.</p>
     <form @submit.prevent="submit">
