@@ -14,6 +14,7 @@
 
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { cablePath } from '../../panelLayout.js';
+import { capturePointer, releasePointer } from '../../pointerCapture.js';
 
 // `svg` is the drawing surface (the coordinate space a pointer is read into),
 // `wrap` the scroll box a pan scrolls, `diagram` the laid-out picture,
@@ -42,7 +43,7 @@ export function useCableDrag({ props, emit, svg, wrap, diagram, inputs, drawnCou
     const point = pointAt(event);
     if (!point) return;
     event.preventDefault();
-    event.currentTarget.setPointerCapture?.(event.pointerId);
+    capturePointer(event.currentTarget, event.pointerId);
     dragging.value = { source: anchor, point };
   }
 
@@ -164,7 +165,7 @@ export function useCableDrag({ props, emit, svg, wrap, diagram, inputs, drawnCou
       left: el.scrollLeft,
       top: el.scrollTop,
     };
-    el.setPointerCapture?.(event.pointerId);
+    capturePointer(el, event.pointerId);
   }
 
   function movePan(event) {
@@ -178,7 +179,7 @@ export function useCableDrag({ props, emit, svg, wrap, diagram, inputs, drawnCou
   function endPan(event) {
     const pan = panning.value;
     if (!pan || event.pointerId !== pan.id) return;
-    wrap.value?.releasePointerCapture?.(event.pointerId);
+    releasePointer(wrap.value, event.pointerId);
     panning.value = null;
   }
 
