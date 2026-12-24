@@ -3,6 +3,11 @@ import { Router } from 'express';
 import { QueryTypes } from 'sequelize';
 import { requireAuth } from '../auth.js';
 import { STORED_FILE_POLICY } from '../csp.js';
+import {
+  createDocumentLink,
+  findDocumentLink,
+  spendDocumentLink,
+} from '../services/documentLinks.js';
 import { manualPath, safeManualName } from '../services/pdf.js';
 import { readableIds } from '../services/sharing.js';
 import { asyncHandler } from './asyncHandler.js';
@@ -31,8 +36,36 @@ const MAX_LIMIT = 50;
 // record visible to the requesting user references it: the shared auto-found
 // manual of any module, or one of the user's own uploads.
 export function manualRoutes(db, { manualsDir = process.env.MANUALS_DIR || '/data/manuals' } = {}) {
-  const { Manual, ManualDocument, Module } = db.models;
+  const { Manual, ManualDocument, Module, User } = db.models;
   const router = Router();
+
+  // Opening a one-time link (POST /:hash/link below). Registered BEFORE the
+  // session check on purpose: the address is the credential. It still opens
+  // only what whoever made it could read right now, so a share withdrawn or
+  // an account locked in the meantime closes the link too.
+  router.get('/once/:token', asyncHandler(async (req, res) => {
+    const gone = () =>
+      res.status(404).json({ error: 'This link is not valid, has expired or was already used' });
+    res.set('Cache-Control', 'no-store');
+    const link = await findDocumentLink(db, req.params.token);
+    if (!link) return gone();
+    const [manual, user] = await Promise.all([
+      Manual.findByPk(link.manual_id, { include: Module }),
+      User.findByPk(link.user_id),
+    ]);
+    if (!manual || !user || user.locked_at) return gone();
+    if (!visibleToUser(manual, user.id, await sharedManualIds(user.id))) return gone();
+    const file = manualPath(manualsDir, manual.hash);
+    if (!fs.existsSync(file)) return gone();
+    // Express answers HEAD from this handler too. Asking about a link is not
+    // opening it, so only a GET spends it.
+    if (req.method !== 'HEAD' && !(await spendDocumentLink(db, link))) return gone();
+    const module = manual.Module;
+    sendPdf(res, file, 'inline', safeManualName(module.manufacturer, module.name, manual.name), {
+      cacheControl: 'no-store',
+    });
+  }));
+
   router.use(requireAuth(db));
 
   // What the requesting user may see, in both tables: everything belonging to
@@ -72,7 +105,13 @@ export function manualRoutes(db, { manualsDir = process.env.MANUALS_DIR || '/dat
     return { manual, file };
   }
 
-  function sendPdf(res, file, disposition, filename) {
+  function sendPdf(
+    res,
+    file,
+    disposition,
+    filename,
+    { cacheControl = 'private, max-age=31536000, immutable' } = {}
+  ) {
     res.set('Content-Type', 'application/pdf');
     res.set(
       'Content-Disposition',
@@ -88,8 +127,9 @@ export function manualRoutes(db, { manualsDir = process.env.MANUALS_DIR || '/dat
     // The file is addressed by the hash of its own bytes, so it can never
     // change under that URL — the same policy the panel and capture images
     // are served with. Private, because who may read a manual is a question
-    // this route answers per user; a shared cache must not answer it.
-    res.set('Cache-Control', 'private, max-age=31536000, immutable');
+    // this route answers per user; a shared cache must not answer it. A
+    // one-time link says no-store instead: its address must not work twice.
+    res.set('Cache-Control', cacheControl);
     fs.createReadStream(file).pipe(res);
   }
 
@@ -263,6 +303,20 @@ export function manualRoutes(db, { manualsDir = process.env.MANUALS_DIR || '/dat
     if (!found) return;
     const { manual, file } = found;
     sendPdf(res, file, 'inline', manual.original_name || `${manual.hash}.pdf`);
+  }));
+
+  // A link to this document that works once, within ten minutes, without a
+  // session. The answer is a PATH: the browser knows which origin it reached
+  // the app on, where a Host header is only what somebody claimed.
+  router.post('/:hash/link', asyncHandler(async (req, res) => {
+    const found = await accessibleManual(req, res);
+    if (!found) return;
+    const link = await createDocumentLink(db, { manualId: found.manual.id, userId: req.user.id });
+    res.set('Cache-Control', 'no-store');
+    res.status(201).json({
+      path: `/api/manuals/once/${link.token}`,
+      expires_at: link.expires_at,
+    });
   }));
 
   // Export downloads the document as an attachment named after the module it

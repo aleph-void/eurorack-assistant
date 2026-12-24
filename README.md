@@ -152,6 +152,9 @@ of `find_manuals.py`, `process_manuals.py`, and `ask.py`.
   puts the markers back after a re-analysis. Remove it and the module goes back
   to a researched or drawn panel. Like the manual, the panel belongs to the
   shared module record, so everyone with that module racked sees it.
+- **One-time document links**: "Copy link" beside any document on a module's
+  documents page copies an address that opens the PDF without logging in —
+  once, and only within ten minutes.
 - **Searchable manuals**: every manual is also kept as text. The
   `extract_manual` job reads the PDF with `pdftotext` and rebuilds it as a
   markdown document — headings, lists and paragraphs recovered from line

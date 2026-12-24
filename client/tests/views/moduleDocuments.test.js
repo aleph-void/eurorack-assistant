@@ -6,6 +6,8 @@ vi.mock('../../src/api.js', () => ({
   api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }));
 
+vi.mock('../../src/clipboard.js', () => ({ copyText: vi.fn() }));
+
 const routerPush = vi.fn();
 let currentRouteQuery = {};
 vi.mock('vue-router', async (importOriginal) => {
@@ -18,6 +20,7 @@ vi.mock('vue-router', async (importOriginal) => {
 });
 
 import { api } from '../../src/api.js';
+import { copyText } from '../../src/clipboard.js';
 import { dialog } from '../../src/dialog.js';
 import ModuleDocumentsView from '../../src/views/ModuleDocumentsView.vue';
 import DocumentsSection from '../../src/components/moduledetail/DocumentsSection.vue';
@@ -151,5 +154,42 @@ describe('ModuleDocumentsView', () => {
     // somebody shared with you is theirs to mark, not yours.
     expect(wrapper.find('[data-test="scope-doc-2"]').element.checked).toBe(true);
     expect(wrapper.find('[data-test="scope-doc-3"]').attributes('disabled')).toBeDefined();
+  });
+
+  it('copies a one-time link to any document, asking for a new one each press', async () => {
+    api.get.mockResolvedValue(moduleResponse);
+    api.post.mockResolvedValue({ path: '/api/manuals/once/abc' });
+    copyText.mockImplementation(async (link) => Boolean(await link));
+    const wrapper = mount(ModuleDocumentsView, { props: { id: '1' }, global: testGlobal() });
+    await flushPromises();
+
+    await wrapper.find('[data-test="copy-link-doc-1"]').trigger('click');
+    await flushPromises();
+    expect(api.post).toHaveBeenLastCalledWith(`/api/manuals/${'a'.repeat(64)}/link`);
+    expect(await copyText.mock.calls[0][0]).toBe(`${window.location.origin}/api/manuals/once/abc`);
+    expect(wrapper.find('[data-test="manual-link"]').exists()).toBe(false);
+
+    await wrapper.find('[data-test="copy-link-doc-2"]').trigger('click');
+    await flushPromises();
+    expect(api.post).toHaveBeenLastCalledWith(`/api/manuals/${'b'.repeat(64)}/link`);
+  });
+
+  it('shows the link when the browser refuses the copy, and the error when the server does', async () => {
+    api.get.mockResolvedValue(moduleResponse);
+    api.post.mockResolvedValue({ path: '/api/manuals/once/abc' });
+    copyText.mockResolvedValue(false);
+    const wrapper = mount(ModuleDocumentsView, { props: { id: '1' }, global: testGlobal() });
+    await flushPromises();
+    await wrapper.find('[data-test="copy-link-doc-1"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-test="manual-link"] input').element.value).toBe(
+      `${window.location.origin}/api/manuals/once/abc`
+    );
+
+    api.post.mockRejectedValue(new Error('Document not found'));
+    await wrapper.find('[data-test="copy-link-doc-1"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-test="manual-link"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="upload-error"]').text()).toBe('Document not found');
   });
 });
