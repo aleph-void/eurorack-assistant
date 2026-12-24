@@ -66,5 +66,20 @@ export function defineAttachmentsModels(define) {
     { tableName: 'resource_links', createdAt: 'created_at', updatedAt: 'updated_at' }
   );
 
-  return { AudioRecording, ResourceLink };
+  // A one-time, sessionless link to a document (migration 057): the hash of
+  // the token in the address, and when an unopened one stops working. The row
+  // is deleted when the link is opened.
+  const DocumentLink = define(
+    'DocumentLink',
+    {
+      id,
+      manual_id: { type: DataTypes.INTEGER, allowNull: false },
+      user_id: { type: DataTypes.INTEGER, allowNull: false },
+      token_hash: { type: DataTypes.TEXT, allowNull: false, unique: true },
+      expires_at: { type: DataTypes.DATE, allowNull: false },
+    },
+    { tableName: 'document_links', createdAt: 'created_at', updatedAt: false }
+  );
+
+  return { AudioRecording, ResourceLink, DocumentLink };
 }

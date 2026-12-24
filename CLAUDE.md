@@ -721,6 +721,18 @@ API, PostgreSQL, dockerized (compose: db / server / nginx).
   FETCHES A LINK: no request leaves the server when one is saved, so a link is
   never a way to make the server knock on an address somebody chose for it.
   Every rendered link carries `target="_blank" rel="noopener noreferrer"`.
+- A DOCUMENT CAN BE OPENED ONCE WITHOUT A LOGIN. "Copy link" beside a document
+  on the module's documents page asks `POST /api/manuals/:hash/link` for a
+  one-time address (`document_links`, migration 057,
+  `services/documentLinks.js`): 256 random bits stored only as a hash, good
+  for ten minutes, spent by DELETING the row, so of two racing requests one is
+  served. `GET /api/manuals/once/:token` is registered before that router's
+  `requireAuth` — the address is the credential — and re-checks that whoever
+  made it may still read the document and is not locked. HEAD does not spend
+  it, and it is served `no-store`. The server answers a PATH and the client
+  puts its own origin on it, never the Host header. `client/src/clipboard.js`
+  is how anything is copied: the clipboard API is absent on plain HTTP and
+  Safari refuses a copy begun after a wait.
 - A SETTING EVERY USER SEES is still written on the admin's page.
   `app_config` is the admin's (`/api/config`, `services/config.js`), and the
   one or two keys the app draws for everyone — the Discord invite in the

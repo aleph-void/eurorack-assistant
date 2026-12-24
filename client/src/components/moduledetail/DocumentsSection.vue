@@ -1,7 +1,9 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { api } from '../../api.js';
+import { copyText } from '../../clipboard.js';
 import { dialog } from '../../dialog.js';
+import { toast } from '../../toast.js';
 import ShareButton from '../ShareButton.vue';
 import { fileToBase64 } from '../../files.js';
 
@@ -82,6 +84,36 @@ function onFileChosen(event) {
   uploadError.value = '';
   docFile.value = file;
   if (file) docName.value = file.name.replace(/\.pdf$/i, '').trim();
+}
+
+// A fresh link every press: the server's answer opens the document once,
+// within ten minutes, for whoever holds it. When the browser will not let the
+// page write to the clipboard the link is shown instead, to be copied by hand.
+const linkingId = ref(null);
+const manualLink = ref(null);
+
+async function copyLink(doc) {
+  uploadError.value = '';
+  manualLink.value = null;
+  linkingId.value = doc.id;
+  try {
+    const link = api
+      .post(`/api/manuals/${doc.hash}/link`)
+      .then(({ path }) => new URL(path, window.location.origin).href);
+    // Handed the promise, not the text: Safari only allows a copy that began
+    // inside the press itself.
+    const copied = await copyText(link);
+    const url = await link;
+    if (copied) {
+      toast.success(`Link to '${doc.name}' copied. It works once, within 10 minutes.`);
+    } else {
+      manualLink.value = { name: doc.name, url };
+    }
+  } catch (e) {
+    uploadError.value = e.message;
+  } finally {
+    linkingId.value = null;
+  }
 }
 
 async function removeDocument(doc) {
@@ -174,6 +206,15 @@ async function removeDocument(doc) {
                   <a :href="`/api/manuals/${doc.hash}/export`" :data-test="`export-doc-${doc.id}`">
                     Export
                   </a>
+                  <button
+                    class="secondary"
+                    title="Copy a link that opens this document once, without logging in, within 10 minutes"
+                    :disabled="linkingId !== null"
+                    :data-test="`copy-link-doc-${doc.id}`"
+                    @click="copyLink(doc)"
+                  >
+                    Copy link
+                  </button>
                   <!-- Your own uploads only: the shared manual is nobody's to
                        hand out, and a document you were given is not yours to
                        pass on or remove. -->
@@ -194,6 +235,18 @@ async function removeDocument(doc) {
         </table>
       </div>
       <p v-else class="muted">No documents yet.</p>
+      <div v-if="manualLink" data-test="manual-link">
+        <label for="doc-link">
+          Your browser did not allow the copy. Link to '{{ manualLink.name }}' (works once, within
+          10 minutes):
+        </label>
+        <input
+          id="doc-link"
+          :value="manualLink.url"
+          readonly
+          @focus="$event.target.select()"
+        />
+      </div>
       <div class="row">
         <div>
           <label for="doc-upload">Attach an additional PDF (visible only to you)</label>
