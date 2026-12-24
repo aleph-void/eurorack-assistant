@@ -31,6 +31,8 @@ import { panelRoutes } from './routes/panels.js';
 import { shareRoutes } from './routes/shares.js';
 import { performanceRoutes } from './routes/performances.js';
 import { cspReportRoutes } from './routes/cspReports.js';
+import { robotoRoutes } from './routes/roboto.js';
+import { robotoDeviceRoutes } from './routes/robotoDevice.js';
 
 export function createApp(
   db,
@@ -75,8 +77,9 @@ export function createApp(
     next();
   });
   // Sessions, provider tokens and device grants go further: those responses
-  // carry credentials and should not reach a disk cache at all.
-  for (const prefix of ['/api/auth', '/api/llm', '/api/oauth', '/api/devices']) {
+  // carry credentials and should not reach a disk cache at all. What a linked
+  // program fetches with its token is for that program, not for a cache.
+  for (const prefix of ['/api/auth', '/api/llm', '/api/oauth', '/api/devices', '/api/roboto/device']) {
     app.use(prefix, (req, res, next) => {
       res.set('Cache-Control', 'no-store');
       next();
@@ -115,7 +118,7 @@ export function createApp(
   // tutorial search, channel scan), like fetchImpl is for outbound HTTP.
   app.use('/api/modules', moduleRoutes(db, { manualsDir, panelsDir, videosDir, fetchImpl, runImpl }));
   app.use('/api/systems', systemRoutes(db));
-  app.use('/api/racks', rackRoutes(db, { fetchImpl, runImpl }));
+  app.use('/api/racks', rackRoutes(db, { manualsDir, fetchImpl, runImpl }));
   app.use('/api/manuals', manualRoutes(db, { manualsDir }));
   app.use('/api/panels', panelRoutes(db, { panelsDir, accelPrefix: panelsAccelPrefix }));
   app.use('/api/imports', importRoutes(db));
@@ -150,6 +153,10 @@ export function createApp(
   app.use('/api/links', linkRoutes(db));
   // Videos of people playing their systems, shown to every account.
   app.use('/api/performances', performanceRoutes(db));
+  // Rack builds: the linked program's half first — its device token is the
+  // only thing it accepts — then the user's, behind the session.
+  app.use('/api/roboto/device', robotoDeviceRoutes(db, { manualsDir }));
+  app.use('/api/roboto', robotoRoutes(db));
 
   app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 

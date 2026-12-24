@@ -362,6 +362,11 @@ of `find_manuals.py`, `process_manuals.py`, and `ask.py`.
   also be asked to record the sound itself, which lands as a recording on the
   patch or the module that asked. See
   [docs/oscilloscope-protocol.md](docs/oscilloscope-protocol.md).
+- **Rack builds**: turn a rack into software modules for VCV Rack. You choose the
+  modules and manuals and confirm; RobotoService, a program on your own computer
+  linked with the same kind of device code, fetches the batch over HTTPS, builds
+  it with your own AI provider and reports back, so the browser can be closed.
+  See [docs/roboto-builds.md](docs/roboto-builds.md).
 - **Job privacy**: background jobs (and their live progress) are visible only
   to the user who triggered them (admins see all jobs). Shared module state
   still benefits everyone.
@@ -631,9 +636,10 @@ browser ── nginx (:8080) ──┬── static Vue 3 client (built at image
 | `notes` | per-user private notes |
 | `note_modules` / `note_components` / `note_patches` | attach one note to any number of modules / components / patches |
 | `shares` | one record (`note`, `patch`, `question`, `rack` or `document`) readable by one other user — or by everyone, when `user_id` is NULL |
-| `oauth_clients` | applications allowed to obtain a device token (public clients; `cvosc` is seeded) |
+| `oauth_clients` | applications allowed to obtain a device token (public clients; `cvosc` and `robotoservice` are seeded) |
 | `device_authorizations` | in-flight device-grant codes: the hashed device code, the short user code, and whether the user approved it |
 | `device_tokens` | issued device credentials (access + refresh stored as sha256 hashes), revocable from the web UI |
+| `roboto_batches` / `roboto_commands` | racks confirmed for building by a linked RobotoService: the manifest as it was confirmed, whether it was fetched and the progress reported; the cancel and retry requests on their way to it |
 | `patch_scope_channels` | which scope channel watches which jack of which module instance, per patch — derived from the patch, overridable by hand |
 | `captures` / `capture_channels` | a waveform image (content-addressed PNG under `CAPTURES_DIR`) and the tuner reading taken with it, per channel |
 | `questions` | prompt, answer, status, error |
@@ -727,9 +733,14 @@ free for public repositories) to turn that on.
   one is bounded from every direction: its own rate-limit bucket, a 64 kB body,
   one row per distinct violation with a count rather than a row per report, and
   a ceiling on how many distinct violations are ever stored.
-- An oscilloscope never sees a password: it gets a token only after the user
+- A linked application never sees a password: it gets a token only after the user
   approves its short code in an already-authenticated browser session. Device
-  tokens are stored as sha256 hashes, carry a single `oscilloscope` scope, are
+  tokens are stored as sha256 hashes, carry a single scope (`oscilloscope` or
+  `roboto-builds`), are
   refreshed with rotation (both halves change on every refresh), and are never
   accepted by the session-authenticated routes. Revoking one in the web UI also
   drops the socket it has open.
+- RobotoService is handed only the batches confirmed for that very computer, with
+  the manuals chosen for them: shared ones and the user's own uploads, never a
+  document or a rack another user shared. Ownership is checked again at every
+  handover (`docs/roboto-builds.md`).

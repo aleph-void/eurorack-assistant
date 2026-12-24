@@ -102,6 +102,7 @@ describe('LinkDeviceView', () => {
     await openPanels(wrapper);
     expect(api.get).toHaveBeenCalledWith('/api/devices/authorizations/WDJB-MJHT');
     expect(wrapper.find('[data-test="pending"]').text()).toContain('CVOsc oscilloscope');
+    expect(wrapper.find('[data-test="grant"]').text()).toContain('waveform captures');
 
     await wrapper.find('[data-test="device-name"]').setValue('Bench scope');
     await wrapper.find('[data-test="approve"]').trigger('click');
@@ -110,6 +111,21 @@ describe('LinkDeviceView', () => {
       name: 'Bench scope',
     });
     expect(wrapper.find('[data-test="done"]').text()).toContain('Approved');
+  });
+
+  it('says what approving RobotoService allows', async () => {
+    route.query = { code: 'WDJB-MJHT' };
+    api.get.mockResolvedValue({
+      user_code: 'WDJB-MJHT',
+      client_id: 'robotoservice',
+      client_name: 'RobotoService (rack builds)',
+      device_name: 'Studio PC',
+      scopes: 'roboto-builds',
+    });
+    const wrapper = mount(LinkDeviceView, { global: testGlobal() });
+    await flushPromises();
+    expect(wrapper.findAll('[data-test="grant"]')).toHaveLength(1);
+    expect(wrapper.find('[data-test="grant"]').text()).toContain('rack builds you confirm');
   });
 
   it('shows why an unknown code did not work', async () => {
@@ -150,6 +166,26 @@ describe('DevicesView', () => {
     await flushPromises();
     expect(api.delete).toHaveBeenCalledWith('/api/devices/1');
     expect(wrapper.find('[data-test="device-1"]').exists()).toBe(false);
+  });
+
+  it('does not call a program that only polls offline', async () => {
+    api.get.mockResolvedValue([
+      {
+        id: 2,
+        name: 'Studio PC',
+        client_id: 'robotoservice',
+        scopes: 'roboto-builds',
+        created_at: '2026-08-12T10:00:00Z',
+        last_seen_at: '2026-08-12T11:00:00Z',
+        connections: [],
+      },
+    ]);
+    const wrapper = mount(DevicesView, { global: testGlobal() });
+    await flushPromises();
+    const panel = wrapper.find('[data-test="device-2"]');
+    expect(panel.find('[data-test="polls"]').exists()).toBe(true);
+    expect(panel.text()).not.toContain('offline');
+    expect(panel.text()).toContain('last seen');
   });
 });
 

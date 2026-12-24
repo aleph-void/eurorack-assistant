@@ -20,7 +20,8 @@ API, PostgreSQL, dockerized (compose: db / server / nginx).
     review (what may be attached to a scoped question, and confirming it) +
     shared `helpers.js`
   - `routes/racks/` — core, layout, videos (channel scan + import), modules
-    (moving between racks, quantities) + shared `helpers.js`
+    (moving between racks, quantities), outputs, build (a rack confirmed for
+    RobotoService, below) + shared `helpers.js`
 - `routes/audio.js` + `routes/links.js` — the two attachments that are not
   facts about the hardware: a recording of what a module or a patch SOUNDS
   like, and the addresses kept beside a module, patch, rack or system. One
@@ -191,7 +192,7 @@ API, PostgreSQL, dockerized (compose: db / server / nginx).
   (never `sequelize.sync()`); models in `server/src/db/models.js`, which is
   only the composer — the tables live one domain per file under `db/models/`
   (accounts, modules, racks, patches, notes, scope, attachments, jobs,
-  security) and the association
+  security, compositions, performances, roboto) and the association
   graph, which has to be read whole, is `db/models/associations.js`. Each
   migration is a module exporting `up`/`down` against the helpers in
   `src/db/migrationContext.js`; `src/db/migrate.js` applies, reverts and
@@ -733,6 +734,18 @@ API, PostgreSQL, dockerized (compose: db / server / nginx).
   puts its own origin on it, never the Host header. `client/src/clipboard.js`
   is how anything is copied: the clipboard API is absent on plain HTTP and
   Safari refuses a copy begun after a wait.
+- A RACK IS BUILT ON THE USER'S OWN COMPUTER (`docs/roboto-builds.md`,
+  migration 058, `services/robotoBuilds.js`). RobotoService, a program over
+  there, links itself through the oscilloscope's device grant with the scope
+  `roboto-builds` and only ever ASKS (`routes/robotoDevice.js`, device token
+  and never a session): nothing here connects to it. A batch is a SNAPSHOT the
+  user confirmed (`routes/racks/build.js`), followed, cancelled and retried
+  through `routes/roboto.js`. Only a rack's OWNER builds it, with the shared
+  manuals and their OWN uploads — a rack or document shared with them is
+  theirs to read, not to pass on — and ownership is checked again at every
+  handover. `withdrawRackBatches()` is called wherever a rack leaves its owner
+  (deleted, or its system transferred). The program's routes must stay safe to
+  repeat, and their paths and JSON are a protocol a released program speaks.
 - A SETTING EVERY USER SEES is still written on the admin's page.
   `app_config` is the admin's (`/api/config`, `services/config.js`), and the
   one or two keys the app draws for everyone — the Discord invite in the

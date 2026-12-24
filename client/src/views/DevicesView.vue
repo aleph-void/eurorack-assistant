@@ -3,8 +3,8 @@ import { onMounted, ref } from 'vue';
 import { dialog } from '../dialog.js';
 import { useDevicesStore } from '../stores/devices.js';
 
-// Linked oscilloscope applications: what is connected right now, what each
-// one is reading, and revoking any of them.
+// Linked applications: which oscilloscope is connected right now and what it
+// is reading, which computer builds racks, and revoking any of them.
 const devices = useDevicesStore();
 const error = ref('');
 
@@ -38,20 +38,26 @@ function connectionsFor(device) {
   return devices.connections.filter((c) => c.token_id === device.id);
 }
 
+// RobotoService holds no connection open: it asks for work now and then, so
+// being 'offline' says nothing about it and 'last seen' does.
+const polls = (device) => String(device.scopes ?? '').split(/\s+/).includes('roboto-builds');
+
 onMounted(load);
 </script>
 
 <template>
-  <h1>Oscilloscopes</h1>
+  <h1>Devices</h1>
   <p class="muted">
-    An oscilloscope application links itself with a code you approve — open
-    <RouterLink to="/link">Link an oscilloscope</RouterLink> and enter the code it shows.
-    Once connected, patches can map their scope channels and capture waveforms.
+    An application links itself with a code you approve — open
+    <RouterLink to="/link">Link a device</RouterLink> and enter the code it shows.
+    With an oscilloscope connected, patches can map their scope channels and capture waveforms.
+    With RobotoService linked, the modules of a rack can be built on that computer from the
+    <RouterLink to="/racks">Racks</RouterLink> page.
   </p>
   <p v-if="error" class="error" data-test="error">{{ error }}</p>
 
   <p v-if="devices.loaded && devices.devices.length === 0" class="muted" data-test="empty">
-    No oscilloscope has been linked yet.
+    No device has been linked yet.
   </p>
 
   <div
@@ -65,6 +71,7 @@ onMounted(load);
       <span v-if="connectionsFor(device).length > 0" class="badge running" data-test="connected">
         connected
       </span>
+      <span v-else-if="polls(device)" class="badge muted" data-test="polls">builds racks</span>
       <span v-else class="badge muted">offline</span>
     </h2>
     <p class="muted">

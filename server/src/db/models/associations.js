@@ -69,6 +69,8 @@ export function associate(m) {
     QuestionSystem,
     DeviceAuthorization,
     DeviceToken,
+    RobotoBatch,
+    RobotoCommand,
     PatchScopeChannel,
     Capture,
     CaptureChannel,
@@ -315,6 +317,13 @@ export function associate(m) {
   ScopeClip.belongsTo(Patch, { foreignKey: 'patch_id' });
   ScopeClip.hasMany(ScopeClipChannel, { foreignKey: 'clip_id' });
   ScopeClipChannel.belongsTo(ScopeClip, { foreignKey: 'clip_id' });
+
+  // A batch belongs to the credential it was confirmed for (migration 058);
+  // its rack is a soft reference.
+  RobotoBatch.belongsTo(User, { foreignKey: 'user_id' });
+  RobotoBatch.belongsTo(DeviceToken, { foreignKey: 'device_token_id' });
+  RobotoBatch.hasMany(RobotoCommand, { foreignKey: 'batch_id' });
+  RobotoCommand.belongsTo(RobotoBatch, { foreignKey: 'batch_id' });
 
   // A user's firmware history on a module (migration 056).
   ModuleFirmware.belongsTo(User, { foreignKey: 'user_id' });

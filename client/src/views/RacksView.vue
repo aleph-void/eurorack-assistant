@@ -7,6 +7,7 @@ import ShareButton from '../components/ShareButton.vue';
 import ResourceLinks from '../components/ResourceLinks.vue';
 import QuestionsPanel from '../components/QuestionsPanel.vue';
 import OutputsEditor from '../components/racks/OutputsEditor.vue';
+import RackBuildPanel from '../components/racks/RackBuildPanel.vue';
 import HpGauge from '../components/racks/HpGauge.vue';
 import { panelCropStyle } from '../panelLayout.js';
 import { usePanelChips } from '../components/racks/usePanelChips.js';
@@ -43,6 +44,10 @@ const questionsRackId = ref(null);
 const questionsRack = computed(
   () => racks.value.find((r) => r.id === questionsRackId.value) ?? null
 );
+// Which rack is being built by RobotoService, or was: choosing, confirming and
+// following are one panel, opened from the row like the others.
+const buildRackId = ref(null);
+const buildRack = computed(() => racks.value.find((r) => r.id === buildRackId.value) ?? null);
 const layoutBusy = ref(false);
 const dragged = ref(null);
 // A layout failure is shown INSIDE the organizer: `error` is drawn at the top
@@ -575,6 +580,16 @@ async function nudge(rowIndex, index, delta) {
                 >
                   {{ questionsRackId === rack.id ? 'Close questions' : 'Questions' }}
                 </button>
+                <button
+                  class="secondary"
+                  style="margin: 0"
+                  :disabled="rack.module_count === 0"
+                  title="Build software versions of these modules with RobotoService on your own computer"
+                  :data-test="`build-${rack.id}`"
+                  @click="buildRackId = buildRackId === rack.id ? null : rack.id"
+                >
+                  {{ buildRackId === rack.id ? 'Close builds' : 'Build modules' }}
+                </button>
               </div>
             </td>
             <td class="actions-cell">
@@ -637,6 +652,11 @@ async function nudge(rowIndex, index, delta) {
         :record-id="outputsRack.id"
         :system-name="systemNameOf(outputsRack)"
       />
+    </section>
+
+    <section v-if="buildRack" class="rack-links" data-test="rack-build">
+      <h2>Build the modules of {{ buildRack.name }}</h2>
+      <RackBuildPanel :record-id="buildRack.id" :rack-name="buildRack.name" />
     </section>
 
     <section v-if="organizer" class="rack-organizer" data-test="rack-organizer">

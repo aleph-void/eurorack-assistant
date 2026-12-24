@@ -38,13 +38,17 @@
 //   new owner is dropped — they own it now;
 // - the jobs of moved questions, and the model's live work on moved patches,
 //   change hands so pending work runs on the new owner's LLM account. Finished
-//   jobs stay where they were queued: they are history, not state.
+//   jobs stay where they were queued: they are history, not state;
+// - what was confirmed for building from a moved rack (roboto_batches) stays:
+//   it was meant for the old owner's computer and their AI provider. A batch
+//   not fetched yet is cancelled, since the rack is no longer theirs to build.
 //
 // Names are per account (racks and patches in the schema, systems and
 // compositions by rule), so a moved record whose name the new owner already
 // uses takes the next free '<name> 2', the way an imported patch does.
 
 import { MODEL_PATCH_JOB_TYPES } from './patchGenerator.js';
+import { withdrawRackBatches } from './robotoBuilds.js';
 
 const lower = (value) => String(value ?? '').trim().toLowerCase();
 
@@ -391,6 +395,8 @@ export async function transferSystem(db, system, toUserId) {
       );
       moved.shares += count;
     }
+
+    await withdrawRackBatches(db, rackIds, { transaction });
 
     // Pending work on what moved runs on the new owner's account from here.
     if (questionList.length) {
