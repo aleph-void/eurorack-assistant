@@ -254,7 +254,7 @@ export async function revokeDeviceToken(db, { tokenId, userId, now = Date.now() 
 export function requireDeviceAuth(db, { scope }) {
   return async (req, res, next) => {
     try {
-      const match = /^Bearer\s+(.+)$/i.exec(String(req.headers.authorization || '').trim());
+      const match = /^Bearer +(\S+)$/i.exec(String(req.headers.authorization || '').trim());
       const found = match ? await getDeviceTokenUser(db, match[1]) : null;
       if (!found) {
         res.set('WWW-Authenticate', match ? 'Bearer error="invalid_token"' : 'Bearer');
