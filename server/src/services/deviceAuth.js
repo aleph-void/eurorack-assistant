@@ -248,6 +248,31 @@ export async function revokeDeviceToken(db, { tokenId, userId, now = Date.now() 
   return row;
 }
 
+// Express middleware for the routes a linked program calls itself: a bearer
+// device token carrying `scope`, and never a session. Sets req.user and
+// req.deviceToken. (The oscilloscope does the same on its WebSocket, ws.js.)
+export function requireDeviceAuth(db, { scope }) {
+  return async (req, res, next) => {
+    try {
+      const match = /^Bearer +(\S+)$/i.exec(String(req.headers.authorization || '').trim());
+      const found = match ? await getDeviceTokenUser(db, match[1]) : null;
+      if (!found) {
+        res.set('WWW-Authenticate', match ? 'Bearer error="invalid_token"' : 'Bearer');
+        return res.status(401).json({ error: 'invalid_token' });
+      }
+      if (!hasScope(found.token.scopes, scope)) {
+        return res.status(403).json({ error: 'insufficient_scope' });
+      }
+      req.user = found.user;
+      req.deviceToken = found.token;
+      await touchDeviceToken(db, found.token.id);
+      next();
+    } catch (e) {
+      next(e);
+    }
+  };
+}
+
 // Revoke every live device token of a user at once. A password change or reset
 // is meant to cut off access won with the old credential, and a bearer device
 // token — which refreshes itself indefinitely without re-checking the password

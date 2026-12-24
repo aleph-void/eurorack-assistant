@@ -13,14 +13,16 @@ import { rackLayoutRoutes } from './layout.js';
 import { rackVideoRoutes } from './videos.js';
 import { rackModuleRoutes } from './modules.js';
 import { rackOutputRoutes } from './outputs.js';
+import { rackBuildRoutes } from './build.js';
 
-export function rackRoutes(db, { fetchImpl, runImpl } = {}) {
+export function rackRoutes(db, { manualsDir, fetchImpl, runImpl } = {}) {
   const router = Router();
   router.use(requireAuth(db));
   router.use(rackLayoutRoutes(db));
   router.use(rackVideoRoutes(db, { fetchImpl, runImpl }));
   router.use(rackModuleRoutes(db));
   router.use(rackOutputRoutes(db));
+  router.use(rackBuildRoutes(db, { manualsDir }));
   router.use(rackCoreRoutes(db));
   return router;
 }

@@ -18,6 +18,7 @@ import { defineJobsModels } from './models/jobs.js';
 import { defineSecurityModels } from './models/security.js';
 import { defineCompositionsModels } from './models/compositions.js';
 import { definePerformancesModels } from './models/performances.js';
+import { defineRobotoModels } from './models/roboto.js';
 import { associate } from './models/associations.js';
 
 export function defineModels(sequelize) {
@@ -36,5 +37,6 @@ export function defineModels(sequelize) {
     ...defineSecurityModels(define),
     ...defineCompositionsModels(define),
     ...definePerformancesModels(define),
+    ...defineRobotoModels(define),
   });
 }

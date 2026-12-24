@@ -1,9 +1,9 @@
 <script setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { api } from '../api.js';
 
-// The approval screen of the OAuth device flow: the oscilloscope shows a
+// The approval screen of the OAuth device flow: the application shows a
 // code, the user types (or follows a link with) it here, and approving mints
 // the token the app is polling for.
 const route = useRoute();
@@ -14,6 +14,19 @@ const done = ref('');
 const busy = ref(false);
 const name = ref('');
 
+// What approving lets the application do, in words rather than scope names.
+const GRANTS = {
+  oscilloscope: 'send this server waveform captures, recordings and tuner readings',
+  'roboto-builds':
+    'fetch the rack builds you confirm for it, with the manuals you choose, and report on them',
+};
+const grants = computed(() =>
+  String(pending.value?.scopes ?? '')
+    .split(/\s+/)
+    .map((scope) => GRANTS[scope])
+    .filter(Boolean)
+);
+
 async function lookup() {
   error.value = '';
   done.value = '';
@@ -23,7 +36,7 @@ async function lookup() {
   busy.value = true;
   try {
     pending.value = await api.get(`/api/devices/authorizations/${encodeURIComponent(value)}`);
-    name.value = pending.value.device_name || pending.value.client_name || 'Oscilloscope';
+    name.value = pending.value.device_name || pending.value.client_name || 'Device';
   } catch (e) {
     error.value = e.message;
   } finally {
@@ -63,10 +76,10 @@ onMounted(() => {
 </script>
 
 <template>
-  <h1>Link an oscilloscope</h1>
+  <h1>Link a device</h1>
   <p class="muted">
-    Enter the code your oscilloscope application is showing. It will be able to send this
-    server waveform captures and tuner readings until you revoke it under
+    Enter the code your oscilloscope application or RobotoService is showing. It stays linked until
+    you revoke it under
     <RouterLink to="/devices">Devices</RouterLink>.
   </p>
 
@@ -98,6 +111,7 @@ onMounted(() => {
     <p class="muted">
       Code {{ pending.user_code }} · requesting: {{ pending.scopes }}
     </p>
+    <p v-for="grant in grants" :key="grant" data-test="grant">It will be able to {{ grant }}.</p>
     <label for="device-name">Call this device</label>
     <input id="device-name" v-model="name" data-test="device-name" />
     <div class="actions spaced">

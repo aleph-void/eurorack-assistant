@@ -7,6 +7,7 @@ import { carryRackOutputs } from '../../services/studioOutputs.js';
 import { rackDetailJson, rackJson } from '../../services/rackJson.js';
 import { emptyHp, rackHpTotals } from '../../services/rackHp.js';
 import { readableResource, removeShares } from '../../services/sharing.js';
+import { withdrawRackBatches } from '../../services/robotoBuilds.js';
 import { enqueueJob } from '../../jobs/worker.js';
 import { asyncHandler } from '../asyncHandler.js';
 
@@ -148,6 +149,7 @@ export function rackCoreRoutes(db) {
     if (!rack) return res.status(404).json({ error: 'Rack not found' });
     await rack.destroy();
     await removeShares(db, 'rack', rack.id);
+    await withdrawRackBatches(db, [rack.id]);
     res.json({ ok: true });
   }));
 

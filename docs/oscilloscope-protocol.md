@@ -53,7 +53,8 @@ channel naming, capture — follows from that one piece of information.
 the user's password, and the user approves the link in a browser session they
 are already logged into.
 
-Clients are seeded in the `oauth_clients` table. `cvosc` exists out of the box;
+Clients are seeded in the `oauth_clients` table. `cvosc` exists out of the box
+(and `robotoservice`, which has a scope and [routes of its own](roboto-builds.md));
 add rows for other applications. Every client is **public** — no secret, because
 a desktop app cannot keep one.
 
