@@ -299,3 +299,46 @@ export const failedValues = (message) => ({
   status: 'failed',
   error: cut(message, 500) || 'RobotoService refused the preset.',
 });
+
+// ---- notes on a kept preset (migration 061) ----
+
+export const MAX_NOTE_LENGTH = 5000;
+
+export const presetNoteJson = (note) => ({
+  id: note.id,
+  preset_id: note.preset_id,
+  body: note.body,
+  created_at: note.created_at,
+  updated_at: note.updated_at,
+});
+
+// The text of a note out of a request body, or why it cannot be one.
+export function readNote(body) {
+  const text = typeof body?.body === 'string' ? body.body.trim() : '';
+  if (!text) return { error: 'A note needs some text' };
+  if (text.length > MAX_NOTE_LENGTH) {
+    return { error: `A note can be at most ${MAX_NOTE_LENGTH} characters` };
+  }
+  return { text };
+}
+
+// How many notes each of these presets has: Map<preset id, count>.
+export async function noteCounts(db, presetIds) {
+  const counts = new Map();
+  if (presetIds.length === 0) return counts;
+  const notes = await db.models.PresetNote.findAll({
+    where: { preset_id: presetIds },
+    attributes: ['preset_id'],
+  });
+  for (const note of notes) counts.set(note.preset_id, (counts.get(note.preset_id) ?? 0) + 1);
+  return counts;
+}
+
+// Deletes the copy kept here with what hangs off it: its notes, and any
+// delivery of it still on its way. By hand as well as by the foreign keys:
+// pg-mem's cascades are not something to lean on.
+export async function destroyPreset(db, preset) {
+  await db.models.PresetNote.destroy({ where: { preset_id: preset.id } });
+  await db.models.RobotoPresetDelivery.destroy({ where: { preset_id: preset.id } });
+  await preset.destroy();
+}

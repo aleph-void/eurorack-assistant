@@ -16,6 +16,7 @@ const ModuleValuesView = () => import('./views/ModuleValuesView.vue');
 const ModuleParametersView = () => import('./views/ModuleParametersView.vue');
 const ModuleFirmwareView = () => import('./views/ModuleFirmwareView.vue');
 const PresetsView = () => import('./views/PresetsView.vue');
+const PresetDetailView = () => import('./views/PresetDetailView.vue');
 const ModulePresetsView = () => import('./views/ModulePresetsView.vue');
 const ModuleNormalizationsView = () => import('./views/ModuleNormalizationsView.vue');
 const ModuleSwitchesView = () => import('./views/ModuleSwitchesView.vue');
@@ -282,6 +283,8 @@ export const routes = [
   { path: '/shared/:type/:id', name: 'shared-item', component: SharedItemView, props: true },
   // Every RobotoRack preset kept here, and sending them to a linked computer.
   { path: '/presets', name: 'presets', component: PresetsView },
+  // One preset: what it is, the module it belongs to, and the notes on it.
+  { path: '/presets/:id', name: 'preset-detail', component: PresetDetailView, props: true },
   { path: '/devices', name: 'devices', component: DevicesView },
   // Where a device's verification_uri points; the code may ride along as ?code=
   { path: '/link', name: 'link-device', component: LinkDeviceView },

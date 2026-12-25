@@ -243,7 +243,14 @@ async function removePreset(preset) {
             </thead>
             <tbody>
               <tr v-for="preset in presets" :key="preset.id" :data-test="`preset-${preset.id}`">
-                <td data-label="Preset"><strong>{{ preset.name }}</strong></td>
+                <td data-label="Preset">
+                  <RouterLink :to="`/presets/${preset.id}`" :data-test="`open-preset-${preset.id}`">
+                    <strong>{{ preset.name }}</strong>
+                  </RouterLink>
+                  <span v-if="preset.notes" class="muted">
+                    · {{ preset.notes }} {{ preset.notes === 1 ? 'note' : 'notes' }}
+                  </span>
+                </td>
                 <td data-label="Size">{{ size(preset.bytes) }}</td>
                 <td data-label="From">{{ preset.device_name }}</td>
                 <td data-label="Received">{{ received(preset) }}</td>

@@ -120,12 +120,20 @@ for this link whose item names that `moduleId`, and nothing else of the library.
 
 ### All presets, and sending them back
 
-*RobotoRack presets* in the main menu (`/presets`, `server/src/routes/presets.js`,
+*RobotoRack presets* in the main menu, beside Modules (`/presets`, `server/src/routes/presets.js`,
 `client/src/views/PresetsView.vue`) lists every preset the user keeps with the module
 it belongs to. `PUT /api/presets/:id` with `{ module_id }` files one under another
 module the user has racked (409 if that module already keeps the same file); `GET
 /api/presets/:id/file` and `DELETE /api/presets/:id` are the download and the delete
 again. A preset whose module left the racks is still listed.
+
+Each preset has a page of its own (`/presets/:id`, `PresetDetailView.vue`, `GET
+/api/presets/:id`) with its NOTES (`preset_notes`, migration 061): `POST
+/api/presets/:id/notes` with `{ body }` adds one, `PUT` and `DELETE
+.../notes/:noteId` correct and remove it. A note belongs to its preset and so to
+whoever the preset belongs to; it is deleted with the preset, stays when the preset
+is filed under another module, and is never part of the file that is downloaded or
+sent.
 
 `POST /api/presets/send` with `{ device_id, preset_ids }` sends presets to a linked
 computer, to be put into the RobotoRack library there, which is where every RobotoRack

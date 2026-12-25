@@ -533,10 +533,105 @@ describe('all presets: the list, the module each belongs to, and sending them', 
   });
 });
 
+describe('one preset: its page and its notes', () => {
+  let preset;
+  let device;
+
+  beforeEach(async () => {
+    device = await pair();
+    await exported(device, ['Sine']);
+    [preset] = (await browser('get', '/api/presets')).body.presets;
+  });
+
+  const note = (body, id = preset.id, cookie) => browser('post', `/api/presets/${id}/notes`, { body }, cookie);
+
+  it('shows the preset with its module, its notes and where it was sent', async () => {
+    await note('  The first attempt: too bright.  ');
+    await note('Second pass fixed the fold.');
+    await browser('post', '/api/presets/send', { device_id: device.id, preset_ids: [preset.id] });
+    const res = await browser('get', `/api/presets/${preset.id}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      id: preset.id,
+      name: 'Sine',
+      module: { id: osc.id, name: 'Oscillator', racked: true },
+      devices: [{ id: device.id }],
+      deliveries: [{ preset_id: preset.id, status: 'waiting' }],
+    });
+    expect(res.body.notes.map((n) => n.body)).toEqual(['The first attempt: too bright.', 'Second pass fixed the fold.']);
+    expect(res.body.modules.map((m) => m.name)).toEqual(['Dual Filter', 'Oscillator']);
+    expect(res.body).not.toHaveProperty('content');
+    // Both lists say how many notes there are.
+    expect((await browser('get', '/api/presets')).body.presets[0].notes).toBe(2);
+    expect((await page()).presets[0].notes).toBe(2);
+  });
+
+  it('corrects and removes a note', async () => {
+    const { body: written } = await note('too brihgt');
+    const fixed = await browser('put', `/api/presets/${preset.id}/notes/${written.id}`, { body: 'too bright' });
+    expect(fixed.body).toMatchObject({ id: written.id, body: 'too bright' });
+    expect((await browser('put', `/api/presets/${preset.id}/notes/${written.id}`, { body: '  ' })).status).toBe(400);
+    expect((await browser('delete', `/api/presets/${preset.id}/notes/${written.id}`)).body).toEqual({ ok: true });
+    expect((await browser('delete', `/api/presets/${preset.id}/notes/${written.id}`)).status).toBe(404);
+    expect((await browser('get', `/api/presets/${preset.id}`)).body.notes).toEqual([]);
+  });
+
+  it('wants text of a note, and not too much of it', async () => {
+    expect((await note('')).status).toBe(400);
+    expect((await note(5)).status).toBe(400);
+    expect((await note('x'.repeat(5001))).status).toBe(400);
+    expect((await note('x'.repeat(5000))).status).toBe(201);
+  });
+
+  it('is the owner\'s alone, and a note is reached only through its own preset', async () => {
+    const { body: written } = await note('mine');
+    expect((await browser('get', `/api/presets/${preset.id}`, undefined, t.adminCookie)).status).toBe(404);
+    expect((await note('theirs', preset.id, t.adminCookie)).status).toBe(404);
+    expect((await browser('put', `/api/presets/${preset.id}/notes/${written.id}`, { body: 'x' }, t.adminCookie)).status).toBe(404);
+    expect((await browser('delete', `/api/presets/${preset.id}/notes/${written.id}`, undefined, t.adminCookie)).status).toBe(404);
+    await exported(device, ['Lowpass'], filter);
+    const other = (await browser('get', '/api/presets')).body.presets.find((p) => p.name === 'Lowpass');
+    expect((await browser('put', `/api/presets/${other.id}/notes/${written.id}`, { body: 'x' })).status).toBe(404);
+    expect((await browser('delete', `/api/presets/${other.id}/notes/${written.id}`)).status).toBe(404);
+    expect((await request(t.app).get(`/api/presets/${preset.id}`)).status).toBe(401);
+    expect((await browser('get', `/api/presets/${preset.id}`)).body.notes).toHaveLength(1);
+  });
+
+  it('takes its notes along when it is deleted, from either page', async () => {
+    await note('gone with it');
+    await browser('delete', `/api/modules/${osc.id}/presets/${preset.id}`);
+    expect(await t.db.models.PresetNote.count()).toBe(0);
+    await exported(device, ['Sine']);
+    const [again] = (await browser('get', '/api/presets')).body.presets;
+    // It came back as a new copy, without the old notes.
+    expect(again.notes).toBe(0);
+    await note('gone again', again.id);
+    await browser('delete', `/api/presets/${again.id}`);
+    expect(await t.db.models.PresetNote.count()).toBe(0);
+  });
+
+  it('keeps its notes when it is filed under another module', async () => {
+    await note('still here');
+    await browser('put', `/api/presets/${preset.id}`, { module_id: filter.id });
+    const res = await browser('get', `/api/presets/${preset.id}`);
+    expect(res.body.module.name).toBe('Dual Filter');
+    expect(res.body.notes.map((n) => n.body)).toEqual(['still here']);
+  });
+});
+
+describe('migration 061', () => {
+  it('goes back, leaving the presets', async () => {
+    const db = await createTestDb();
+    expect(await rollback(db, { to: '060_preset_deliveries' })).toEqual(['061_preset_notes']);
+    await expect(db.query('SELECT * FROM preset_notes')).rejects.toThrow();
+    await db.query('SELECT * FROM module_presets');
+  });
+});
+
 describe('migration 060', () => {
   it('goes back, leaving the presets kept', async () => {
     const db = await createTestDb();
-    expect(await rollback(db, { to: '059_module_presets' })).toEqual(['060_preset_deliveries']);
+    expect(await rollback(db, { to: '059_module_presets' })).toEqual(['061_preset_notes', '060_preset_deliveries']);
     await expect(db.query('SELECT * FROM roboto_preset_deliveries')).rejects.toThrow();
     await db.query('SELECT * FROM module_presets');
   });
@@ -545,7 +640,7 @@ describe('migration 060', () => {
 describe('migration 059', () => {
   it('goes back, leaving the link and its batches', async () => {
     const db = await createTestDb();
-    expect(await rollback(db, { to: '058_roboto_builds' })).toEqual(['060_preset_deliveries', '059_module_presets']);
+    expect(await rollback(db, { to: '058_roboto_builds' })).toEqual(['061_preset_notes', '060_preset_deliveries', '059_module_presets']);
     await expect(db.query('SELECT * FROM module_presets')).rejects.toThrow();
     await expect(db.query('SELECT * FROM roboto_preset_requests')).rejects.toThrow();
     await db.query('SELECT * FROM roboto_batches');

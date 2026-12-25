@@ -211,6 +211,7 @@ const when = (row) =>
                 </th>
                 <th>Preset</th>
                 <th>Module</th>
+                <th>Notes</th>
                 <th>Size</th>
                 <th>From</th>
                 <th></th>
@@ -228,7 +229,11 @@ const when = (row) =>
                     :data-test="`pick-${preset.id}`"
                   />
                 </td>
-                <td data-label="Preset"><strong>{{ preset.name }}</strong></td>
+                <td data-label="Preset">
+                  <RouterLink :to="`/presets/${preset.id}`" :data-test="`open-preset-${preset.id}`">
+                    <strong>{{ preset.name }}</strong>
+                  </RouterLink>
+                </td>
                 <td data-label="Module">
                   <select
                     :value="preset.module.id"
@@ -249,6 +254,7 @@ const when = (row) =>
                     Open
                   </RouterLink>
                 </td>
+                <td data-label="Notes">{{ preset.notes || '' }}</td>
                 <td data-label="Size">{{ size(preset.bytes) }}</td>
                 <td data-label="From">{{ preset.device_name }}</td>
                 <td>

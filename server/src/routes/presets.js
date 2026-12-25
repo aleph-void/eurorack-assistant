@@ -12,6 +12,10 @@ import {
   MAX_SENT_AT_ONCE,
   PRESET_ATTRIBUTES,
   deliveryJson,
+  destroyPreset,
+  noteCounts,
+  presetNoteJson,
+  readNote,
   expirePresetRequests,
   hasModule,
   presetFileName,
@@ -23,7 +27,7 @@ import { asyncHandler } from './asyncHandler.js';
 const DELIVERIES_SHOWN = 20;
 
 export function presetRoutes(db) {
-  const { ModulePreset, Module, Rack, RackModule, RobotoPresetDelivery, DeviceToken } = db.models;
+  const { ModulePreset, Module, Rack, RackModule, RobotoPresetDelivery, DeviceToken, PresetNote } = db.models;
   const router = Router();
   router.use(requireAuth(db));
 
@@ -76,7 +80,11 @@ export function presetRoutes(db) {
       ? await Module.findAll({ where: { id: strays }, attributes: ['id', 'manufacturer', 'name'] })
       : [];
     const modules = new Map([...racked, ...others].map((m) => [m.id, m]));
-    const rows = presets.map((p) => presetWithModuleJson(p, modules.get(p.module_id), rackedIds.has(p.module_id)));
+    const notes = await noteCounts(db, presets.map((p) => p.id));
+    const rows = presets.map((p) => ({
+      ...presetWithModuleJson(p, modules.get(p.module_id), rackedIds.has(p.module_id)),
+      notes: notes.get(p.id) ?? 0,
+    }));
     rows.sort(
       (a, b) =>
         a.module.manufacturer.localeCompare(b.module.manufacturer) ||
@@ -130,7 +138,7 @@ export function presetRoutes(db) {
   router.use('/:id', asyncHandler(async (req, res, next) => {
     req.preset = await ModulePreset.findOne({
       where: { id: Number(req.params.id) || 0, user_id: req.user.id },
-      attributes: req.method === 'GET' ? undefined : PRESET_ATTRIBUTES,
+      attributes: PRESET_ATTRIBUTES,
     });
     if (!req.preset) return res.status(404).json({ error: 'Preset not found' });
     next();
@@ -155,19 +163,72 @@ export function presetRoutes(db) {
     res.json(await one(preset, req.user.id));
   }));
 
+  // One preset with everything its page shows: the module it belongs to and
+  // the ones it can be moved to, its notes (oldest first, as they were
+  // written), where it was sent, and the computers it can be sent to.
+  router.get('/:id', asyncHandler(async (req, res) => {
+    await expirePresetRequests(db, req.user.id);
+    const [preset, racked, notes, deliveries, devices] = await Promise.all([
+      one(req.preset, req.user.id),
+      rackedModules(req.user.id),
+      PresetNote.findAll({ where: { preset_id: req.preset.id }, order: [['id', 'ASC']] }),
+      RobotoPresetDelivery.findAll({
+        where: { user_id: req.user.id, preset_id: req.preset.id },
+        order: [['id', 'DESC']],
+        limit: DELIVERIES_SHOWN,
+      }),
+      destinations(db, req.user.id),
+    ]);
+    res.json({
+      ...preset,
+      notes: notes.map(presetNoteJson),
+      modules: racked.map((m) => ({ id: m.id, manufacturer: m.manufacturer, name: m.name })),
+      devices: devices.map(destinationJson),
+      deliveries: await deliveriesJson(deliveries),
+    });
+  }));
+
+  // ---- notes: what this preset is, in the user's own words ----
+
+  // Body: { body }
+  router.post('/:id/notes', asyncHandler(async (req, res) => {
+    const { text, error } = readNote(req.body);
+    if (error) return res.status(400).json({ error });
+    const note = await PresetNote.create({ preset_id: req.preset.id, body: text });
+    res.status(201).json(presetNoteJson(note));
+  }));
+
+  const ownNote = (req) =>
+    PresetNote.findOne({ where: { id: Number(req.params.noteId) || 0, preset_id: req.preset.id } });
+
+  // Body: { body } — a correction to one note.
+  router.put('/:id/notes/:noteId', asyncHandler(async (req, res) => {
+    const note = await ownNote(req);
+    if (!note) return res.status(404).json({ error: 'Note not found' });
+    const { text, error } = readNote(req.body);
+    if (error) return res.status(400).json({ error });
+    await note.update({ body: text });
+    res.json(presetNoteJson(note));
+  }));
+
+  router.delete('/:id/notes/:noteId', asyncHandler(async (req, res) => {
+    const note = await ownNote(req);
+    if (!note) return res.status(404).json({ error: 'Note not found' });
+    await note.destroy();
+    res.json({ ok: true });
+  }));
+
   router.get('/:id/file', asyncHandler(async (req, res) => {
+    const file = await ModulePreset.findOne({ where: { id: req.preset.id }, attributes: ['content'] });
     res.set('Content-Type', 'application/json; charset=utf-8');
     res.set('X-Content-Type-Options', 'nosniff');
     res.set('Content-Disposition', `attachment; filename="${presetFileName(req.preset)}"`);
-    res.send(req.preset.content);
+    res.send(file.content);
   }));
 
-  // Only the copy kept here, and any delivery of it still waiting.
+  // Only the copy kept here, with its notes and any delivery still waiting.
   router.delete('/:id', asyncHandler(async (req, res) => {
-    // By hand as well as by the foreign key: pg-mem's cascades are not
-    // something to lean on.
-    await RobotoPresetDelivery.destroy({ where: { preset_id: req.preset.id } });
-    await req.preset.destroy();
+    await destroyPreset(db, req.preset);
     res.json({ ok: true });
   }));
 

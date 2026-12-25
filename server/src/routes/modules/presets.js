@@ -11,7 +11,9 @@ import {
 } from '../../services/robotoBuilds.js';
 import {
   PRESET_ATTRIBUTES,
+  destroyPreset,
   expirePresetRequests,
+  noteCounts,
   presetFileName,
   presetJson,
   presetRequestJson,
@@ -53,8 +55,9 @@ export function modulePresetRoutes(db, { manualsDir = process.env.MANUALS_DIR ||
       moduleBuilds(db, req.user.id, req.module.id),
     ]);
     const option = options.find((m) => m.module_id === req.module.id);
+    const notes = await noteCounts(db, presets.map((p) => p.id));
     res.json({
-      presets: presets.map(presetJson),
+      presets: presets.map((p) => ({ ...presetJson(p), notes: notes.get(p.id) ?? 0 })),
       requests: await Promise.all(requests.map(requestJson)),
       devices: devices.map(destinationJson),
       // What a preset can be built from: the manuals that may be sent (the
@@ -152,10 +155,7 @@ export function modulePresetRoutes(db, { manualsDir = process.env.MANUALS_DIR ||
   router.delete('/:id/presets/:presetId', requireOwnedModule(db), asyncHandler(async (req, res) => {
     const preset = await ownPreset(req, ['id']);
     if (!preset) return res.status(404).json({ error: 'Preset not found' });
-    // A delivery of it still waiting goes too (by hand as well as by the
-    // foreign key: pg-mem's cascades are not something to lean on).
-    await db.models.RobotoPresetDelivery.destroy({ where: { preset_id: preset.id } });
-    await preset.destroy();
+    await destroyPreset(db, preset);
     res.json({ ok: true });
   }));
 

@@ -647,6 +647,7 @@ browser ── nginx (:8080) ──┬── static Vue 3 client (built at image
 | `roboto_batches` / `roboto_commands` | racks confirmed for building by a linked RobotoService: the manifest as it was confirmed, whether it was fetched and the progress reported; the cancel and retry requests on their way to it |
 | `roboto_preset_requests` / `module_presets` | the presets a linked RobotoService built for a module: the request for them on its way to that computer, and the exported files kept here, private to the user |
 | `roboto_preset_deliveries` | kept presets on their way to a linked RobotoService, to go into the RobotoRack library there |
+| `preset_notes` | the user's notes on a kept preset |
 | `patch_scope_channels` | which scope channel watches which jack of which module instance, per patch — derived from the patch, overridable by hand |
 | `captures` / `capture_channels` | a waveform image (content-addressed PNG under `CAPTURES_DIR`) and the tuner reading taken with it, per channel |
 | `questions` | prompt, answer, status, error |

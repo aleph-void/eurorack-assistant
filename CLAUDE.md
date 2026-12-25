@@ -762,6 +762,10 @@ API, PostgreSQL, dockerized (compose: db / server / nginx).
   where presets are SENT to a linked computer: a `roboto_preset_deliveries`
   row each (migration 060), found under `presetDeliveries`, fetched, and
   closed with a receipt once it is in the RobotoRack library there.
+  `/presets/:id` is ONE preset and its NOTES (`preset_notes`, migration 061):
+  rows with no owner of their own, so they are the preset's owner's, go with
+  it through a transfer, and are deleted with it — by hand in
+  `destroyPreset()`, which is the only way a preset is deleted.
 - A SETTING EVERY USER SEES is still written on the admin's page.
   `app_config` is the admin's (`/api/config`, `services/config.js`), and the
   one or two keys the app draws for everyone — the Discord invite in the

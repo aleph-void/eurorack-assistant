@@ -105,5 +105,16 @@ export function defineRobotoModels(define) {
     { tableName: 'roboto_preset_deliveries', createdAt: 'created_at', updatedAt: 'updated_at' }
   );
 
-  return { RobotoBatch, RobotoCommand, RobotoPresetRequest, ModulePreset, RobotoPresetDelivery };
+  // A note on a kept preset (migration 061). The preset's, so its owner's.
+  const PresetNote = define(
+    'PresetNote',
+    {
+      id,
+      preset_id: { type: DataTypes.INTEGER, allowNull: false },
+      body: { type: DataTypes.TEXT, allowNull: false },
+    },
+    { tableName: 'preset_notes', createdAt: 'created_at', updatedAt: 'updated_at' }
+  );
+
+  return { RobotoBatch, RobotoCommand, RobotoPresetRequest, ModulePreset, RobotoPresetDelivery, PresetNote };
 }
