@@ -1,5 +1,6 @@
 // The linked RobotoService's half: it fetches what was confirmed for it, says
-// that it has it, and reports how it is going (docs/roboto-builds.md).
+// that it has it, reports how it is going, and hands over the presets it was
+// asked for (docs/roboto-builds.md).
 //
 // Authenticated by its device token, never by a session, and limited to the
 // batches of that user for that very device. Every request it makes can be
@@ -25,14 +26,32 @@ import {
   ownsBatchRack,
   requestCommand,
 } from '../services/robotoBuilds.js';
+import {
+  MODULE_GONE,
+  PRESET_GONE,
+  closeDelivery,
+  deliveredValues,
+  deliveryPreset,
+  expirePresetRequests,
+  failedValues,
+  finishPresetRequest,
+  hasModule,
+  presetJson,
+  readPreset,
+  storePreset,
+  workDeliveryJson,
+  workRequestJson,
+} from '../services/modulePresets.js';
 import { asyncHandler } from './asyncHandler.js';
 
 // Each can be large; the next ones come with the next request.
 const WAITING_PER_REQUEST = 5;
 const DELIVERED_LOOKED_AT = 50;
+const PRESET_REQUESTS_PER_REQUEST = 20;
+const PRESET_DELIVERIES_PER_REQUEST = 20;
 
 export function robotoDeviceRoutes(db, { manualsDir = process.env.MANUALS_DIR || '/data/manuals' } = {}) {
-  const { RobotoBatch, RobotoCommand } = db.models;
+  const { RobotoBatch, RobotoCommand, RobotoPresetRequest, RobotoPresetDelivery, Module } = db.models;
   const router = Router();
   router.use(requireDeviceAuth(db, { scope: ROBOTO_SCOPE }));
 
@@ -90,12 +109,125 @@ export function robotoDeviceRoutes(db, { manualsDir = process.env.MANUALS_DIR ||
       const open = await commandsOf(batch);
       if (open.length) commands.push({ submissionId: batch.submission_id, commands: open });
     }
+    // The modules whose presets the user asked this computer for. A program
+    // from before these existed does not read the key, and the request
+    // expires unanswered.
+    await expirePresetRequests(db, req.user.id);
+    const presetRequests = [];
+    for (const request of await RobotoPresetRequest.findAll({
+      where: { ...mine, status: 'waiting' },
+      order: [['id', 'ASC']],
+      limit: PRESET_REQUESTS_PER_REQUEST,
+    })) {
+      if (await hasModule(db, req.user.id, request.module_id)) {
+        presetRequests.push(workRequestJson(request));
+      } else {
+        await RobotoPresetRequest.update(
+          { status: 'failed', error: MODULE_GONE },
+          { where: { id: request.id, status: 'waiting' } }
+        );
+      }
+    }
+    // Kept presets the user sent to this computer, to go into its library.
+    const presetDeliveries = [];
+    for (const delivery of await RobotoPresetDelivery.findAll({
+      where: { ...mine, status: 'waiting' },
+      order: [['id', 'ASC']],
+      limit: PRESET_DELIVERIES_PER_REQUEST,
+    })) {
+      const preset = await deliveryPreset(db, delivery);
+      if (!preset) {
+        await closeDelivery(db, delivery, failedValues(PRESET_GONE));
+        continue;
+      }
+      const module = await Module.findOne({
+        where: { id: preset.module_id },
+        attributes: ['id', 'manufacturer', 'name'],
+      });
+      presetDeliveries.push(workDeliveryJson(delivery, preset, module));
+    }
     res.json({
       account: { id: req.user.id, username: req.user.username },
       deviceId: req.deviceToken.id,
       waiting,
       commands,
+      presetRequests,
+      presetDeliveries,
     });
+  }));
+
+  // ---- kept presets sent here (services/modulePresets.js) ----
+
+  router.use('/preset-deliveries/:deliveryId', asyncHandler(async (req, res, next) => {
+    req.delivery = await RobotoPresetDelivery.findOne({
+      where: {
+        delivery_id: String(req.params.deliveryId),
+        user_id: req.user.id,
+        device_token_id: req.deviceToken.id,
+      },
+    });
+    if (!req.delivery) return res.status(404).json({ error: 'Delivery not found' });
+    next();
+  }));
+
+  // The file, of the size and SHA-256 announced. Only until the receipt.
+  router.get('/preset-deliveries/:deliveryId/content', asyncHandler(async (req, res) => {
+    const { delivery } = req;
+    if (delivery.status !== 'waiting') return res.status(404).json({ error: 'Delivery not found' });
+    const preset = await deliveryPreset(db, delivery, ['id', 'content']);
+    if (!preset) {
+      await closeDelivery(db, delivery, failedValues(PRESET_GONE));
+      return res.status(404).json({ error: 'Delivery not found' });
+    }
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('Content-Disposition', 'attachment');
+    res.send(preset.content);
+  }));
+
+  // It is in the library over there. Body: { name? } — what it is called
+  // there, where a taken name gets a number.
+  router.post('/preset-deliveries/:deliveryId/receipt', asyncHandler(async (req, res) => {
+    await closeDelivery(db, req.delivery, deliveredValues(req.body));
+    res.json({ ok: true });
+  }));
+
+  // It could not be imported there. Body: { message }
+  router.post('/preset-deliveries/:deliveryId/reject', asyncHandler(async (req, res) => {
+    await closeDelivery(db, req.delivery, failedValues(req.body?.message));
+    res.json({ ok: true });
+  }));
+
+  // ---- presets asked for (services/modulePresets.js) ----
+
+  router.use('/preset-requests/:requestId', asyncHandler(async (req, res, next) => {
+    req.presetRequest = await RobotoPresetRequest.findOne({
+      where: {
+        request_id: String(req.params.requestId),
+        user_id: req.user.id,
+        device_token_id: req.deviceToken.id,
+      },
+    });
+    if (!req.presetRequest) return res.status(404).json({ error: 'Request not found' });
+    next();
+  }));
+
+  // One preset built for the module. Body: { name, content, sha256? } — the
+  // text of the file "Export preset" writes. The same file again is kept once.
+  router.post('/preset-requests/:requestId/presets', asyncHandler(async (req, res) => {
+    const request = req.presetRequest;
+    // Withdrawn, expired or answered already: nothing more is taken for it.
+    if (request.status !== 'waiting') return res.status(409).json({ error: 'This request is closed' });
+    if (!(await hasModule(db, req.user.id, request.module_id))) throw new BuildError(409, MODULE_GONE);
+    const { preset, created } = await storePreset(db, request, req.deviceToken, readPreset(req.body));
+    res.status(created ? 201 : 200).json({ ok: true, preset: presetJson(preset) });
+  }));
+
+  // Everything there was has been sent. Body: { skipped?: [{ name, message }],
+  // error? } — presets that could not be handed over, or why none could.
+  router.post('/preset-requests/:requestId/done', asyncHandler(async (req, res) => {
+    await finishPresetRequest(db, req.presetRequest, req.body);
+    res.json({ ok: true });
   }));
 
   router.use('/batches/:submissionId', asyncHandler(async (req, res, next) => {

@@ -5,6 +5,7 @@ export const NAVIGATION_GROUPS = [
     { to: '/systems', label: 'Systems', test: 'nav-systems' },
     { to: '/racks', label: 'Racks' },
     { to: '/modules', label: 'Modules' },
+    { to: '/presets', label: 'RobotoRack presets', test: 'nav-presets' },
     { to: '/import', label: 'Import modules' },
   ] },
   { key: 'music', label: 'Music', items: [

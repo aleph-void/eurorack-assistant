@@ -206,6 +206,7 @@ const movedLabels = [
   ['recordings', 'recordings'],
   ['links', 'links'],
   ['firmware', 'firmware entries'],
+  ['presets', 'presets'],
   ['videos', 'videos'],
   ['documents', 'uploaded documents'],
   ['shares', 'shares'],
@@ -330,8 +331,8 @@ onMounted(load);
     <h2>Transfer a system</h2>
     <p class="muted">
       Hand one user's system to another, whole: its racks and their modules, the patches made
-      from it, and the notes, questions, recordings, captures, documents, links and firmware
-      history about any of those. Nothing is copied — the records change hands, and a name the new owner already
+      from it, and the notes, questions, recordings, captures, documents, links, presets and
+      firmware history about any of those. Nothing is copied — the records change hands, and a name the new owner already
       uses takes the next free one.
     </p>
     <div class="row">
