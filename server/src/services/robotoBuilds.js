@@ -125,7 +125,11 @@ function requestLimit(value) {
 //
 // Returns the manifest plus what the preview shows. Items missing both a
 // manual and instructions stay in the manifest but block confirmation.
-export async function buildManifest(db, userId, rack, choices, { submissionId, manualsDir }) {
+//
+// `onlyModuleIds` narrows the batch to those modules of the rack: that is a
+// preset built from a module's own page, where the rest of the rack was never
+// on the table.
+export async function buildManifest(db, userId, rack, choices, { submissionId, manualsDir, onlyModuleIds = null }) {
   const given = choices?.items ?? [];
   if (!Array.isArray(given)) throw new BuildError(400, 'items must be a list');
   const byModule = new Map();
@@ -135,7 +139,9 @@ export async function buildManifest(db, userId, rack, choices, { submissionId, m
     if (byModule.has(id)) throw new BuildError(400, 'a module is listed twice');
     byModule.set(id, choice);
   }
-  const modules = await buildOptions(db, userId, rack);
+  const modules = (await buildOptions(db, userId, rack)).filter(
+    (m) => !onlyModuleIds || onlyModuleIds.includes(m.module_id)
+  );
   const inRack = new Set(modules.map((m) => m.module_id));
   for (const id of byModule.keys()) {
     if (!inRack.has(id)) {
@@ -317,6 +323,65 @@ export async function* manifestZip(manifest, attachments) {
     offset += entry.size;
   }
   yield zipDirectory(centrals, offset);
+}
+
+// Stores a confirmation as a batch waiting for its computer. The same
+// submission id again is the batch it already made: a double click, or a
+// request sent again after a lost answer, queues nothing twice.
+export async function confirmBatch(db, { userId, rack, device, submissionId, manifest }) {
+  const { RobotoBatch } = db.models;
+  const existing = async () => {
+    const batch = await RobotoBatch.findOne({ where: { submission_id: submissionId } });
+    if (batch && (batch.user_id !== userId || batch.rack_id !== rack.id)) {
+      throw new BuildError(409, 'submission_id is already in use');
+    }
+    return batch;
+  };
+  let batch = await existing();
+  if (batch) return { batch, created: false };
+  try {
+    batch = await RobotoBatch.create({
+      user_id: userId,
+      device_token_id: device.id,
+      rack_id: rack.id,
+      rack_name: rack.name,
+      submission_id: submissionId,
+      manifest: JSON.stringify(manifest),
+      expires_at: new Date(Date.now() + WAITING_TTL_MS),
+    });
+  } catch (e) {
+    // Two of the same at once: the unique index let one of them through.
+    if (e?.name !== 'SequelizeUniqueConstraintError') throw e;
+    batch = await existing();
+    if (!batch) throw e;
+    return { batch, created: false };
+  }
+  return { batch, created: true };
+}
+
+// The newest batches of the user that build this module, each cut down to
+// that module's items: what a module's page shows of them.
+export async function moduleBuilds(db, userId, moduleId, { limit = 5, lookedAt = 50 } = {}) {
+  const batches = await db.models.RobotoBatch.findAll({
+    where: { user_id: userId },
+    order: [['id', 'DESC']],
+    limit: lookedAt,
+  });
+  const builds = [];
+  for (const batch of batches) {
+    if (builds.length >= limit) break;
+    const items = parse(batch.manifest)?.items ?? [];
+    if (!items.some((item) => Number(item.moduleId) === moduleId && !item.exclude)) continue;
+    const json = await loadBatchJson(db, batch);
+    builds.push({
+      ...json,
+      // Cancelling a batch cancels all of it, so the page only offers that
+      // for a batch that is this module's alone.
+      whole: json.items.every((item) => item.module_id === moduleId),
+      items: json.items.filter((item) => item.module_id === moduleId),
+    });
+  }
+  return builds;
 }
 
 // Linked computers a batch can go to.

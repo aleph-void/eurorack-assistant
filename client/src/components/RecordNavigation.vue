@@ -36,6 +36,7 @@ const MODULE_PAGES = [
   { path: '/videos', label: 'Videos', group: 'reference', countKey: 'videos' },
   { path: '/audio', label: 'Recordings', group: 'reference' },
   { path: '/links', label: 'Links', group: 'reference' },
+  { path: '/presets', label: 'RobotoRack presets', group: 'reference' },
   { path: '/scope', label: 'Oscilloscope', group: 'tools' },
   { path: '/firmware', label: 'Firmware', group: 'work', countKey: 'firmware', always: true },
   { path: '/notes', label: 'Notes', group: 'work', countKey: 'notes', always: true },

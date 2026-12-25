@@ -71,6 +71,8 @@ export function associate(m) {
     DeviceToken,
     RobotoBatch,
     RobotoCommand,
+    RobotoPresetRequest,
+    ModulePreset,
     PatchScopeChannel,
     Capture,
     CaptureChannel,
@@ -324,6 +326,11 @@ export function associate(m) {
   RobotoBatch.belongsTo(DeviceToken, { foreignKey: 'device_token_id' });
   RobotoBatch.hasMany(RobotoCommand, { foreignKey: 'batch_id' });
   RobotoCommand.belongsTo(RobotoBatch, { foreignKey: 'batch_id' });
+  RobotoPresetRequest.belongsTo(User, { foreignKey: 'user_id' });
+  RobotoPresetRequest.belongsTo(DeviceToken, { foreignKey: 'device_token_id' });
+  RobotoPresetRequest.belongsTo(Module, { foreignKey: 'module_id' });
+  ModulePreset.belongsTo(User, { foreignKey: 'user_id' });
+  ModulePreset.belongsTo(Module, { foreignKey: 'module_id' });
 
   // A user's firmware history on a module (migration 056).
   ModuleFirmware.belongsTo(User, { foreignKey: 'user_id' });

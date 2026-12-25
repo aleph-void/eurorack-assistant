@@ -17,7 +17,7 @@
 // - a MODULE is a shared record with no owner, so what is transferred about
 //   one is the old owner's PRIVATE rows on it: notes, questions, uploaded
 //   documents, videos, bench captures and clips, recordings, links, firmware
-//   history. Those go
+//   history, presets built by RobotoService. Those go
 //   when the module stands in the system and in NO rack the old owner keeps
 //   — the moment the racks change hands, such a module is out of the old
 //   owner's sight, so their notes on it would be stranded; a module they
@@ -257,6 +257,20 @@ export async function transferSystem(db, system, toUserId) {
     const firmware = (await byOwner(m.ModuleFirmware, ['id', 'module_id'])).filter((row) =>
       moduleIds.has(row.module_id)
     );
+    // A preset is one row per (module, user, file): one the new owner already
+    // keeps themselves stays where it was, like a video below.
+    const ownPresets = (await byOwner(m.ModulePreset, ['id', 'module_id', 'sha256'])).filter((preset) =>
+      moduleIds.has(preset.module_id)
+    );
+    const theirPresets = ownPresets.length
+      ? await m.ModulePreset.findAll({
+          where: { user_id: toUserId, module_id: ids(ownPresets, 'module_id') },
+          attributes: ['module_id', 'sha256'],
+          transaction,
+        })
+      : [];
+    const keptPresets = new Set(theirPresets.map((p) => `${p.module_id}:${p.sha256}`));
+    const presets = ownPresets.filter((p) => !keptPresets.has(`${p.module_id}:${p.sha256}`));
     const documents = (await byOwner(m.Manual, ['id', 'module_id'])).filter((manual) =>
       moduleIds.has(manual.module_id)
     );
@@ -327,6 +341,8 @@ export async function transferSystem(db, system, toUserId) {
       recordings: await reown(m.AudioRecording, ids(recordings), toUserId, transaction),
       links: await reown(m.ResourceLink, ids(links), toUserId, transaction),
       firmware: await reown(m.ModuleFirmware, ids(firmware), toUserId, transaction),
+      // The request that brought one in was the old owner's, and stays theirs.
+      presets: await reown(m.ModulePreset, ids(presets), toUserId, transaction, { request_id: null }),
       videos: await reown(m.ModuleVideo, ids(videos), toUserId, transaction),
       documents: await reown(m.Manual, ids(documents), toUserId, transaction),
       shares: 0,

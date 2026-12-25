@@ -15,6 +15,7 @@ user's computer, and no port is opened on it. The code:
 | `server/src/routes/roboto.js` | following, cancelling, retrying (session) |
 | `server/src/routes/robotoDevice.js` | the program's half (device token) |
 | `client/src/components/racks/RackBuildPanel.vue` | the panel behind "Build modules" on the Racks page |
+| `server/src/services/modulePresets.js`, `server/src/routes/modules/presets.js` | one module: building a preset, asking for the presets built, keeping them |
 
 Tables: `roboto_batches` and `roboto_commands` (migration 058).
 
@@ -74,6 +75,52 @@ The manuals do not go through the one-time document links
 (`POST /api/manuals/:hash/link`). Such a link is spent by the first request and opens
 for whoever holds the address; here an answer that got lost has to be asked for again,
 and the program has a credential of its own.
+
+## One module, and the presets it built
+
+A module's page *RobotoRack presets* (`/modules/:id/presets`) does three things. The
+code is `server/src/services/modulePresets.js`, `server/src/routes/modules/presets.js`
+and `client/src/components/moduledetail/PresetsSection.vue`; the tables are
+`roboto_preset_requests` and `module_presets` (migration 059).
+
+**Building one.** `POST /api/modules/:id/presets/builds` with `{ device_id,
+submission_id, manual_id?, prompt?, rack_id? }` confirms a batch of that module alone.
+It is an ordinary batch, made from a rack of the user's the module stands in (the first,
+unless `rack_id` names one), so the program fetches it, and its manual, exactly as
+above and needs to know nothing new. One manual goes with a build: the shared one
+unless another is chosen, an own upload only when it is picked, none with `manual_id:
+null` and instructions.
+
+**Asking for what was built.** A preset is one file, the text *Import preset…* in
+RobotoRack reads. `POST /api/modules/:id/presets/requests` with `{ device_id }` asks a
+linked computer for every preset it built for the module. The request waits until the
+program fetches it with its other work, and is dropped after a day. Asking again while
+one waits is the same request. Building nothing and asking no provider, it costs
+nothing.
+
+**Keeping them.** What arrives is kept per user and module, the file in the row, at
+most 200 for a module and 12 MB each. The same file arriving again is the same row.
+`GET /api/modules/:id/presets` lists them (with the last requests and builds and the
+linked computers), `GET .../presets/:presetId/file` downloads one, and `DELETE
+.../presets/:presetId` deletes the copy kept here. The library on the computer that
+built it is never touched, and asking again brings a deleted preset back. Presets go
+with a system that is transferred, like the other private rows about a module.
+
+### The device's routes for presets
+
+`GET /work` also answers `presetRequests: [{ requestId, module: { moduleId,
+manufacturer, model } }]`. `moduleId` is the one the build manifests carry, which is
+how the program knows what it built for the module: the presets of its own batches
+for this link whose item names that `moduleId`, and nothing else of the library.
+
+| Route under `/api/roboto/device` | |
+| --- | --- |
+| `POST /preset-requests/:requestId/presets` | `{ name, content, sha256? }`: one preset, `content` being the text of the exported file. 201, or 200 for a file already kept. 409 once the request is closed, the module left the user's racks or 200 are kept; 413 over 12 MB |
+| `POST /preset-requests/:requestId/done` | `{ skipped?: [{ name, message }], error? }`: everything was sent. With `error`, the request is shown as failed with that message. None sent and no error means there are none |
+
+A program from before these routes does not read `presetRequests`; the request then
+expires unanswered and the page says so. The token and its scope are the same, so
+nothing has to be linked again.
 
 ## Without linking
 

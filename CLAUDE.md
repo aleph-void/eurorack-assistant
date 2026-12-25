@@ -55,7 +55,7 @@ API, PostgreSQL, dockerized (compose: db / server / nginx).
   the system or one of its racks, and the owner's PRIVATE rows about any of
   that: notes, questions (follow-ups with their root), bench captures and
   clips, recordings, uploaded documents, videos, links, firmware history,
-  shares, the jobs of
+  kept presets, shares, the jobs of
   moved questions and the model's live work on moved patches. A module is a
   shared record, so what is transferred about one is those private rows,
   and they go when the module stands in the system and in NO rack the old
@@ -115,7 +115,7 @@ API, PostgreSQL, dockerized (compose: db / server / nginx).
   `/modules/:id` is the front plate and the summary; `/components`,
   `/values`, `/parameters`, `/normalizations`, `/switches`, `/routes`,
   `/pairs`, `/expanders`, `/bridges`, `/documents`, `/videos`, `/audio`,
-  `/links`, `/firmware`, `/scope`, `/notes` and `/questions` are the rest. EVERY COMPONENT TYPE ALSO HAS A PAGE OF ITS OWN — the list of
+  `/links`, `/presets`, `/firmware`, `/scope`, `/notes` and `/questions` are the rest. EVERY COMPONENT TYPE ALSO HAS A PAGE OF ITS OWN — the list of
   all of a module's components is a page you scroll rather than read, while
   "the knobs" is a page you can take in: `/jacks/input`, `/jacks/output`,
   `/jacks/bidirectional` for the things a cable goes in, `/parts/<type>`
@@ -746,6 +746,17 @@ API, PostgreSQL, dockerized (compose: db / server / nginx).
   handover. `withdrawRackBatches()` is called wherever a rack leaves its owner
   (deleted, or its system transferred). The program's routes must stay safe to
   repeat, and their paths and JSON are a protocol a released program speaks.
+  WHAT IT BUILDS IS A PRESET, AND A MODULE'S PAGE KEEPS THEM (migration 059,
+  `services/modulePresets.js`, `routes/modules/presets.js`,
+  `/modules/:id/presets`). Building one from there is an ordinary batch of
+  that module alone (`buildManifest`'s `onlyModuleIds`), so the program learns
+  nothing new. ASKING for the presets it built is a `roboto_preset_requests`
+  row the program finds under `presetRequests` in its work, answers one file
+  at a time and closes; a program too old to read the key lets it expire.
+  A kept preset (`module_presets`) is private per user like firmware, its
+  file in the row (the list never reads that column), one row per
+  (user, module, sha256) so a repeat is the same row, served only as a
+  download, and deleted here without touching the library it came from.
 - A SETTING EVERY USER SEES is still written on the admin's page.
   `app_config` is the admin's (`/api/config`, `services/config.js`), and the
   one or two keys the app draws for everyone — the Discord invite in the

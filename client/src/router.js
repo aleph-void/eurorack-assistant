@@ -15,6 +15,7 @@ const ModuleComponentTypeView = () => import('./views/ModuleComponentTypeView.vu
 const ModuleValuesView = () => import('./views/ModuleValuesView.vue');
 const ModuleParametersView = () => import('./views/ModuleParametersView.vue');
 const ModuleFirmwareView = () => import('./views/ModuleFirmwareView.vue');
+const ModulePresetsView = () => import('./views/ModulePresetsView.vue');
 const ModuleNormalizationsView = () => import('./views/ModuleNormalizationsView.vue');
 const ModuleSwitchesView = () => import('./views/ModuleSwitchesView.vue');
 const ModuleRoutesView = () => import('./views/ModuleRoutesView.vue');
@@ -134,6 +135,13 @@ export const routes = [
     path: '/modules/:id/firmware',
     name: 'module-firmware',
     component: ModuleFirmwareView,
+    props: true,
+  },
+  // The presets a linked RobotoService built for the module, and building one.
+  {
+    path: '/modules/:id/presets',
+    name: 'module-presets',
+    component: ModulePresetsView,
     props: true,
   },
   {

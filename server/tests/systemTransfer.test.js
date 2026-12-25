@@ -92,6 +92,13 @@ describe('transferring a system', () => {
     await post(`/api/modules/${maths.id}/firmware`, { version: '1.1', installed_on: '2025-01-02' });
     await post(`/api/modules/${maths.id}/firmware`, { version: '1.2', installed_on: '2025-06-01' });
     await post(`/api/modules/${plaits.id}/firmware`, { version: '1.2' });
+    // Presets built for Maths move, except the file Bob keeps himself.
+    const preset = (user_id, module_id, sha256) =>
+      db.models.ModulePreset.create({ user_id, module_id, name: 'Preset', content: '{}', sha256, bytes: 2 });
+    await preset(alice, maths.id, 'a'.repeat(64));
+    await preset(alice, maths.id, 'b'.repeat(64));
+    await preset(bob, maths.id, 'b'.repeat(64));
+    await preset(alice, plaits.id, 'a'.repeat(64));
     await db.models.Share.create({ resource_type: 'patch', resource_id: systemPatch.id, owner_id: alice, user_id: bob });
     await db.models.Share.create({ resource_type: 'patch', resource_id: systemPatch.id, owner_id: alice, user_id: null });
 
@@ -189,6 +196,7 @@ describe('transferring a system', () => {
       questions: 3,
       links: 1,
       firmware: 2,
+      presets: 1,
       // The share with Bob is spent; the share with everyone is re-owned.
       shares: 2,
     });

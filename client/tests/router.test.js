@@ -87,6 +87,8 @@ describe('detail sub-pages', () => {
       'notes',
       'pairs',
       'parameters',
+      // What a linked RobotoService built for the module, kept here.
+      'presets',
       'questions',
       'routes',
       // The bench: capturing a still or a clip of this module from the

@@ -1,4 +1,5 @@
-// Racks confirmed for building by a linked RobotoService (migration 058).
+// Racks confirmed for building by a linked RobotoService (migration 058), and
+// the presets it built, asked for and kept here (migration 059).
 //
 // One of the domain groups composed by db/models.js, which is the only thing
 // that calls this. `define` is that file's sequelize.define wrapper; the
@@ -47,5 +48,43 @@ export function defineRobotoModels(define) {
     { tableName: 'roboto_commands', createdAt: 'created_at', updatedAt: false }
   );
 
-  return { RobotoBatch, RobotoCommand };
+  // The presets of one module asked of a linked computer (migration 059).
+  const RobotoPresetRequest = define(
+    'RobotoPresetRequest',
+    {
+      id,
+      user_id: { type: DataTypes.INTEGER, allowNull: false },
+      device_token_id: { type: DataTypes.INTEGER, allowNull: false },
+      module_id: { type: DataTypes.INTEGER, allowNull: false },
+      module_manufacturer: { type: DataTypes.TEXT, allowNull: false },
+      module_name: { type: DataTypes.TEXT, allowNull: false },
+      request_id: { type: DataTypes.TEXT, allowNull: false, unique: true },
+      status: { type: DataTypes.TEXT, allowNull: false, defaultValue: 'waiting' },
+      error: { type: DataTypes.TEXT },
+      received: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+      skipped: { type: DataTypes.TEXT },
+      answered_at: { type: DataTypes.DATE },
+      expires_at: { type: DataTypes.DATE, allowNull: false },
+    },
+    { tableName: 'roboto_preset_requests', createdAt: 'created_at', updatedAt: 'updated_at' }
+  );
+
+  // A preset kept here: the exported file, private to its user.
+  const ModulePreset = define(
+    'ModulePreset',
+    {
+      id,
+      user_id: { type: DataTypes.INTEGER, allowNull: false },
+      module_id: { type: DataTypes.INTEGER, allowNull: false },
+      name: { type: DataTypes.TEXT, allowNull: false },
+      content: { type: DataTypes.TEXT, allowNull: false },
+      sha256: { type: DataTypes.TEXT, allowNull: false },
+      bytes: { type: DataTypes.INTEGER, allowNull: false },
+      device_name: { type: DataTypes.TEXT },
+      request_id: { type: DataTypes.INTEGER },
+    },
+    { tableName: 'module_presets', createdAt: 'created_at', updatedAt: 'updated_at' }
+  );
+
+  return { RobotoBatch, RobotoCommand, RobotoPresetRequest, ModulePreset };
 }

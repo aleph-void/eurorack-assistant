@@ -1,5 +1,6 @@
 // The linked RobotoService's half: it fetches what was confirmed for it, says
-// that it has it, and reports how it is going (docs/roboto-builds.md).
+// that it has it, reports how it is going, and hands over the presets it was
+// asked for (docs/roboto-builds.md).
 //
 // Authenticated by its device token, never by a session, and limited to the
 // batches of that user for that very device. Every request it makes can be
@@ -25,14 +26,25 @@ import {
   ownsBatchRack,
   requestCommand,
 } from '../services/robotoBuilds.js';
+import {
+  MODULE_GONE,
+  expirePresetRequests,
+  finishPresetRequest,
+  hasModule,
+  presetJson,
+  readPreset,
+  storePreset,
+  workRequestJson,
+} from '../services/modulePresets.js';
 import { asyncHandler } from './asyncHandler.js';
 
 // Each can be large; the next ones come with the next request.
 const WAITING_PER_REQUEST = 5;
 const DELIVERED_LOOKED_AT = 50;
+const PRESET_REQUESTS_PER_REQUEST = 20;
 
 export function robotoDeviceRoutes(db, { manualsDir = process.env.MANUALS_DIR || '/data/manuals' } = {}) {
-  const { RobotoBatch, RobotoCommand } = db.models;
+  const { RobotoBatch, RobotoCommand, RobotoPresetRequest } = db.models;
   const router = Router();
   router.use(requireDeviceAuth(db, { scope: ROBOTO_SCOPE }));
 
@@ -90,12 +102,64 @@ export function robotoDeviceRoutes(db, { manualsDir = process.env.MANUALS_DIR ||
       const open = await commandsOf(batch);
       if (open.length) commands.push({ submissionId: batch.submission_id, commands: open });
     }
+    // The modules whose presets the user asked this computer for. A program
+    // from before these existed does not read the key, and the request
+    // expires unanswered.
+    await expirePresetRequests(db, req.user.id);
+    const presetRequests = [];
+    for (const request of await RobotoPresetRequest.findAll({
+      where: { ...mine, status: 'waiting' },
+      order: [['id', 'ASC']],
+      limit: PRESET_REQUESTS_PER_REQUEST,
+    })) {
+      if (await hasModule(db, req.user.id, request.module_id)) {
+        presetRequests.push(workRequestJson(request));
+      } else {
+        await RobotoPresetRequest.update(
+          { status: 'failed', error: MODULE_GONE },
+          { where: { id: request.id, status: 'waiting' } }
+        );
+      }
+    }
     res.json({
       account: { id: req.user.id, username: req.user.username },
       deviceId: req.deviceToken.id,
       waiting,
       commands,
+      presetRequests,
     });
+  }));
+
+  // ---- presets asked for (services/modulePresets.js) ----
+
+  router.use('/preset-requests/:requestId', asyncHandler(async (req, res, next) => {
+    req.presetRequest = await RobotoPresetRequest.findOne({
+      where: {
+        request_id: String(req.params.requestId),
+        user_id: req.user.id,
+        device_token_id: req.deviceToken.id,
+      },
+    });
+    if (!req.presetRequest) return res.status(404).json({ error: 'Request not found' });
+    next();
+  }));
+
+  // One preset built for the module. Body: { name, content, sha256? } — the
+  // text of the file "Export preset" writes. The same file again is kept once.
+  router.post('/preset-requests/:requestId/presets', asyncHandler(async (req, res) => {
+    const request = req.presetRequest;
+    // Withdrawn, expired or answered already: nothing more is taken for it.
+    if (request.status !== 'waiting') return res.status(409).json({ error: 'This request is closed' });
+    if (!(await hasModule(db, req.user.id, request.module_id))) throw new BuildError(409, MODULE_GONE);
+    const { preset, created } = await storePreset(db, request, req.deviceToken, readPreset(req.body));
+    res.status(created ? 201 : 200).json({ ok: true, preset: presetJson(preset) });
+  }));
+
+  // Everything there was has been sent. Body: { skipped?: [{ name, message }],
+  // error? } — presets that could not be handed over, or why none could.
+  router.post('/preset-requests/:requestId/done', asyncHandler(async (req, res) => {
+    await finishPresetRequest(db, req.presetRequest, req.body);
+    res.json({ ok: true });
   }));
 
   router.use('/batches/:submissionId', asyncHandler(async (req, res, next) => {
