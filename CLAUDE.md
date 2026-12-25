@@ -757,6 +757,11 @@ API, PostgreSQL, dockerized (compose: db / server / nginx).
   file in the row (the list never reads that column), one row per
   (user, module, sha256) so a repeat is the same row, served only as a
   download, and deleted here without touching the library it came from.
+  `/presets` (main menu, `routes/presets.js`) is ALL of them with the module
+  each belongs to — re-filed with `PUT /api/presets/:id { module_id }` — and
+  where presets are SENT to a linked computer: a `roboto_preset_deliveries`
+  row each (migration 060), found under `presetDeliveries`, fetched, and
+  closed with a receipt once it is in the RobotoRack library there.
 - A SETTING EVERY USER SEES is still written on the admin's page.
   `app_config` is the admin's (`/api/config`, `services/config.js`), and the
   one or two keys the app draws for everyone — the Discord invite in the

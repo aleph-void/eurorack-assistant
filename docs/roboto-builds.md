@@ -118,8 +118,39 @@ for this link whose item names that `moduleId`, and nothing else of the library.
 | `POST /preset-requests/:requestId/presets` | `{ name, content, sha256? }`: one preset, `content` being the text of the exported file. 201, or 200 for a file already kept. 409 once the request is closed, the module left the user's racks or 200 are kept; 413 over 12 MB |
 | `POST /preset-requests/:requestId/done` | `{ skipped?: [{ name, message }], error? }`: everything was sent. With `error`, the request is shown as failed with that message. None sent and no error means there are none |
 
-A program from before these routes does not read `presetRequests`; the request then
-expires unanswered and the page says so. The token and its scope are the same, so
+### All presets, and sending them back
+
+*RobotoRack presets* in the main menu (`/presets`, `server/src/routes/presets.js`,
+`client/src/views/PresetsView.vue`) lists every preset the user keeps with the module
+it belongs to. `PUT /api/presets/:id` with `{ module_id }` files one under another
+module the user has racked (409 if that module already keeps the same file); `GET
+/api/presets/:id/file` and `DELETE /api/presets/:id` are the download and the delete
+again. A preset whose module left the racks is still listed.
+
+`POST /api/presets/send` with `{ device_id, preset_ids }` sends presets to a linked
+computer, to be put into the RobotoRack library there, which is where every RobotoRack
+module in VCV Rack lists its presets. Each is a delivery (`roboto_preset_deliveries`,
+migration 060) that waits until the program fetches it and is dropped after a day;
+sending one that still waits is the same delivery, and `POST
+/api/presets/deliveries/:id/cancel` withdraws it. Deleting a preset withdraws its
+deliveries. A preset that went to another user with a transferred system is not
+handed to the old owner's computer.
+
+`GET /work` answers them as `presetDeliveries: [{ deliveryId, name, sha256, bytes,
+module: { moduleId, manufacturer, model } }]`.
+
+| Route under `/api/roboto/device` | |
+| --- | --- |
+| `GET /preset-deliveries/:deliveryId/content` | The file, of the size and SHA-256 announced. Only until the receipt |
+| `POST /preset-deliveries/:deliveryId/receipt` | `{ name? }`: it is in the library, under that name (a taken name gets a number there) |
+| `POST /preset-deliveries/:deliveryId/reject` | `{ message }`: it could not be imported |
+
+The program imports a delivered file as *Import preset…* would: checked like any
+other, replacing nothing.
+
+A program from before these routes does not read `presetRequests` or
+`presetDeliveries`; those then
+expire unanswered and the page says so. The token and its scope are the same, so
 nothing has to be linked again.
 
 ## Without linking

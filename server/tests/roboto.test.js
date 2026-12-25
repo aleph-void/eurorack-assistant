@@ -498,7 +498,7 @@ describe('migration 058', () => {
     const user = await createUser(db, { username: 'carol' });
     await issueDeviceToken(db, { userId: user.id, clientId: 'robotoservice', name: 'PC', scopes: 'roboto-builds' });
     await issueDeviceToken(db, { userId: user.id, clientId: 'cvosc', name: 'Scope', scopes: 'oscilloscope' });
-    expect(await rollback(db, { to: '057_document_links' })).toEqual(['059_module_presets', '058_roboto_builds']);
+    expect(await rollback(db, { to: '057_document_links' })).toEqual(['060_preset_deliveries', '059_module_presets', '058_roboto_builds']);
     await expect(db.query('SELECT * FROM roboto_batches')).rejects.toThrow();
     expect((await db.models.OAuthClient.findAll()).map((c) => c.client_id)).toEqual(['cvosc']);
     expect((await db.models.DeviceToken.findAll()).map((d) => d.client_id)).toEqual(['cvosc']);

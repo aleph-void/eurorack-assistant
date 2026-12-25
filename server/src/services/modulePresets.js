@@ -39,11 +39,11 @@ const parse = (text) => {
   }
 };
 
+// Requests and deliveries alike: what nobody fetched in time is dropped.
 export async function expirePresetRequests(db, userId, { now = Date.now() } = {}) {
-  await db.models.RobotoPresetRequest.update(
-    { status: 'expired' },
-    { where: { user_id: userId, status: 'waiting', expires_at: { [Op.lt]: new Date(now) } } }
-  );
+  const overdue = { user_id: userId, status: 'waiting', expires_at: { [Op.lt]: new Date(now) } };
+  await db.models.RobotoPresetRequest.update({ status: 'expired' }, { where: overdue });
+  await db.models.RobotoPresetDelivery.update({ status: 'expired' }, { where: overdue });
 }
 
 // Whether the user still has the module racked: presets are kept for a
@@ -129,6 +129,19 @@ export const presetJson = (preset) => ({
   updated_at: preset.updated_at,
 });
 
+// The same, with the module it is kept for: what the page of all presets
+// lists. `racked` says whether the user still has that module in a rack — a
+// preset outlives that, but there is no module page to go to.
+export const presetWithModuleJson = (preset, module, racked) => ({
+  ...presetJson(preset),
+  module: {
+    id: preset.module_id,
+    manufacturer: module?.manufacturer ?? '',
+    name: module?.name ?? 'a module',
+    racked,
+  },
+});
+
 export const presetFileName = (preset) => `${safeSegment(preset.name).slice(0, 100)}.json`;
 
 // One preset out of the program's request body: { name, content, sha256? }.
@@ -201,3 +214,88 @@ export async function finishPresetRequest(db, request, body) {
     { where: { id: request.id, status: 'waiting' } }
   );
 }
+
+// ---- sending a kept preset to a linked computer (migration 060) ----
+
+export const MAX_SENT_AT_ONCE = 100;
+export const PRESET_GONE = 'This preset is no longer yours.';
+
+// One delivery per preset and computer while it waits: pressing Send again
+// is the same delivery.
+export async function sendPresets(db, userId, presets, device) {
+  const { RobotoPresetDelivery } = db.models;
+  const waiting = await RobotoPresetDelivery.findAll({
+    where: { user_id: userId, device_token_id: device.id, status: 'waiting' },
+  });
+  const byPreset = new Map(waiting.map((d) => [d.preset_id, d]));
+  const deliveries = [];
+  for (const preset of presets) {
+    deliveries.push(
+      byPreset.get(preset.id) ??
+        (await RobotoPresetDelivery.create({
+          user_id: userId,
+          device_token_id: device.id,
+          preset_id: preset.id,
+          delivery_id: crypto.randomUUID(),
+          expires_at: new Date(Date.now() + REQUEST_TTL_MS),
+        }))
+    );
+  }
+  return deliveries;
+}
+
+export function deliveryJson(delivery, preset = null, device = null) {
+  return {
+    id: delivery.id,
+    preset_id: delivery.preset_id,
+    preset_name: preset?.name ?? null,
+    device: device ? { ...destinationJson(device), revoked: !!device.revoked_at } : null,
+    status: delivery.status,
+    error: delivery.error,
+    // The name it got in the library over there.
+    result_name: delivery.result_name ?? null,
+    finished: delivery.status !== 'waiting' || !device || !!device.revoked_at,
+    created_at: delivery.created_at,
+    delivered_at: delivery.delivered_at,
+  };
+}
+
+// What the program is handed: enough to fetch the file and check it, and the
+// module it is a preset of. The file itself is a request of its own.
+export const workDeliveryJson = (delivery, preset, module) => ({
+  deliveryId: delivery.delivery_id,
+  name: preset.name,
+  sha256: preset.sha256,
+  bytes: preset.bytes,
+  module: {
+    moduleId: String(preset.module_id),
+    manufacturer: cut(module?.manufacturer, 60),
+    model: cut(module?.name, 60),
+  },
+});
+
+// The preset behind a delivery, as long as it is still the user's: one that
+// went to somebody else with a transferred system is not handed to the old
+// owner's computer.
+export const deliveryPreset = (db, delivery, attributes = PRESET_ATTRIBUTES) =>
+  db.models.ModulePreset.findOne({
+    where: { id: delivery.preset_id, user_id: delivery.user_id },
+    attributes,
+  });
+
+// What became of a delivery. The condition is part of the update: one
+// withdrawn in the browser meanwhile stays withdrawn.
+export async function closeDelivery(db, delivery, values) {
+  await db.models.RobotoPresetDelivery.update(values, { where: { id: delivery.id, status: 'waiting' } });
+}
+
+export const deliveredValues = (body) => ({
+  status: 'delivered',
+  result_name: cut(body?.name, 200) || null,
+  delivered_at: new Date(),
+});
+
+export const failedValues = (message) => ({
+  status: 'failed',
+  error: cut(message, 500) || 'RobotoService refused the preset.',
+});

@@ -31,6 +31,7 @@ import { panelRoutes } from './routes/panels.js';
 import { shareRoutes } from './routes/shares.js';
 import { performanceRoutes } from './routes/performances.js';
 import { cspReportRoutes } from './routes/cspReports.js';
+import { presetRoutes } from './routes/presets.js';
 import { robotoRoutes } from './routes/roboto.js';
 import { robotoDeviceRoutes } from './routes/robotoDevice.js';
 
@@ -157,6 +158,7 @@ export function createApp(
   // only thing it accepts — then the user's, behind the session.
   app.use('/api/roboto/device', robotoDeviceRoutes(db, { manualsDir }));
   app.use('/api/roboto', robotoRoutes(db));
+  app.use('/api/presets', presetRoutes(db));
 
   app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 

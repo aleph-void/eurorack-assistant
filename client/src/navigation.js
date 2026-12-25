@@ -21,6 +21,7 @@ export const NAVIGATION_GROUPS = [
   ] },
   { key: 'tools', label: 'Tools', items: [
     { to: '/devices', label: 'Devices', test: 'nav-devices', related: ['/link'] },
+    { to: '/presets', label: 'RobotoRack presets', test: 'nav-presets' },
     { to: '/jobs', label: 'Jobs' },
   ] },
   { key: 'account', label: 'Account', items: [

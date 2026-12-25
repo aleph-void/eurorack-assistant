@@ -271,7 +271,9 @@ async function removePreset(preset) {
         </div>
         <p v-else class="muted" data-test="presets-empty">No presets are kept for this module yet.</p>
         <p v-if="presets.length" class="muted">
-          A downloaded file is what <em>Import preset…</em> in RobotoRack reads.
+          A downloaded file is what <em>Import preset…</em> in RobotoRack reads. To put presets
+          straight into RobotoRack on a linked computer, or to file one under another module, see
+          <RouterLink to="/presets">all presets</RouterLink>.
         </p>
 
         <p v-if="devices.length === 0" class="muted" data-test="no-device">

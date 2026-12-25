@@ -152,6 +152,9 @@ export function modulePresetRoutes(db, { manualsDir = process.env.MANUALS_DIR ||
   router.delete('/:id/presets/:presetId', requireOwnedModule(db), asyncHandler(async (req, res) => {
     const preset = await ownPreset(req, ['id']);
     if (!preset) return res.status(404).json({ error: 'Preset not found' });
+    // A delivery of it still waiting goes too (by hand as well as by the
+    // foreign key: pg-mem's cascades are not something to lean on).
+    await db.models.RobotoPresetDelivery.destroy({ where: { preset_id: preset.id } });
     await preset.destroy();
     res.json({ ok: true });
   }));

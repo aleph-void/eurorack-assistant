@@ -1,5 +1,6 @@
 // Racks confirmed for building by a linked RobotoService (migration 058), and
-// the presets it built, asked for and kept here (migration 059).
+// the presets it built, asked for and kept here (migration 059) or sent back
+// to it (migration 060).
 //
 // One of the domain groups composed by db/models.js, which is the only thing
 // that calls this. `define` is that file's sequelize.define wrapper; the
@@ -86,5 +87,23 @@ export function defineRobotoModels(define) {
     { tableName: 'module_presets', createdAt: 'created_at', updatedAt: 'updated_at' }
   );
 
-  return { RobotoBatch, RobotoCommand, RobotoPresetRequest, ModulePreset };
+  // A kept preset on its way to a linked computer (migration 060).
+  const RobotoPresetDelivery = define(
+    'RobotoPresetDelivery',
+    {
+      id,
+      user_id: { type: DataTypes.INTEGER, allowNull: false },
+      device_token_id: { type: DataTypes.INTEGER, allowNull: false },
+      preset_id: { type: DataTypes.INTEGER, allowNull: false },
+      delivery_id: { type: DataTypes.TEXT, allowNull: false, unique: true },
+      status: { type: DataTypes.TEXT, allowNull: false, defaultValue: 'waiting' },
+      error: { type: DataTypes.TEXT },
+      result_name: { type: DataTypes.TEXT },
+      delivered_at: { type: DataTypes.DATE },
+      expires_at: { type: DataTypes.DATE, allowNull: false },
+    },
+    { tableName: 'roboto_preset_deliveries', createdAt: 'created_at', updatedAt: 'updated_at' }
+  );
+
+  return { RobotoBatch, RobotoCommand, RobotoPresetRequest, ModulePreset, RobotoPresetDelivery };
 }

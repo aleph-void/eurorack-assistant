@@ -368,7 +368,9 @@ of `find_manuals.py`, `process_manuals.py`, and `ask.py`.
   it with your own AI provider and reports back, so the browser can be closed.
   A module's own page builds a preset for that module alone, asks the linked
   computer for the presets it has built for it, and keeps them: downloaded as
-  the file RobotoRack imports, or deleted.
+  the file RobotoRack imports, or deleted. *RobotoRack presets* in the menu
+  lists them all with the module each belongs to, and sends presets to a linked
+  computer's RobotoRack library.
   See [docs/roboto-builds.md](docs/roboto-builds.md).
 - **Job privacy**: background jobs (and their live progress) are visible only
   to the user who triggered them (admins see all jobs). Shared module state
@@ -644,6 +646,7 @@ browser ── nginx (:8080) ──┬── static Vue 3 client (built at image
 | `device_tokens` | issued device credentials (access + refresh stored as sha256 hashes), revocable from the web UI |
 | `roboto_batches` / `roboto_commands` | racks confirmed for building by a linked RobotoService: the manifest as it was confirmed, whether it was fetched and the progress reported; the cancel and retry requests on their way to it |
 | `roboto_preset_requests` / `module_presets` | the presets a linked RobotoService built for a module: the request for them on its way to that computer, and the exported files kept here, private to the user |
+| `roboto_preset_deliveries` | kept presets on their way to a linked RobotoService, to go into the RobotoRack library there |
 | `patch_scope_channels` | which scope channel watches which jack of which module instance, per patch — derived from the patch, overridable by hand |
 | `captures` / `capture_channels` | a waveform image (content-addressed PNG under `CAPTURES_DIR`) and the tuner reading taken with it, per channel |
 | `questions` | prompt, answer, status, error |

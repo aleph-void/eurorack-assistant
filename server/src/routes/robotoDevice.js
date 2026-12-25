@@ -28,12 +28,18 @@ import {
 } from '../services/robotoBuilds.js';
 import {
   MODULE_GONE,
+  PRESET_GONE,
+  closeDelivery,
+  deliveredValues,
+  deliveryPreset,
   expirePresetRequests,
+  failedValues,
   finishPresetRequest,
   hasModule,
   presetJson,
   readPreset,
   storePreset,
+  workDeliveryJson,
   workRequestJson,
 } from '../services/modulePresets.js';
 import { asyncHandler } from './asyncHandler.js';
@@ -42,9 +48,10 @@ import { asyncHandler } from './asyncHandler.js';
 const WAITING_PER_REQUEST = 5;
 const DELIVERED_LOOKED_AT = 50;
 const PRESET_REQUESTS_PER_REQUEST = 20;
+const PRESET_DELIVERIES_PER_REQUEST = 20;
 
 export function robotoDeviceRoutes(db, { manualsDir = process.env.MANUALS_DIR || '/data/manuals' } = {}) {
-  const { RobotoBatch, RobotoCommand, RobotoPresetRequest } = db.models;
+  const { RobotoBatch, RobotoCommand, RobotoPresetRequest, RobotoPresetDelivery, Module } = db.models;
   const router = Router();
   router.use(requireDeviceAuth(db, { scope: ROBOTO_SCOPE }));
 
@@ -121,13 +128,74 @@ export function robotoDeviceRoutes(db, { manualsDir = process.env.MANUALS_DIR ||
         );
       }
     }
+    // Kept presets the user sent to this computer, to go into its library.
+    const presetDeliveries = [];
+    for (const delivery of await RobotoPresetDelivery.findAll({
+      where: { ...mine, status: 'waiting' },
+      order: [['id', 'ASC']],
+      limit: PRESET_DELIVERIES_PER_REQUEST,
+    })) {
+      const preset = await deliveryPreset(db, delivery);
+      if (!preset) {
+        await closeDelivery(db, delivery, failedValues(PRESET_GONE));
+        continue;
+      }
+      const module = await Module.findOne({
+        where: { id: preset.module_id },
+        attributes: ['id', 'manufacturer', 'name'],
+      });
+      presetDeliveries.push(workDeliveryJson(delivery, preset, module));
+    }
     res.json({
       account: { id: req.user.id, username: req.user.username },
       deviceId: req.deviceToken.id,
       waiting,
       commands,
       presetRequests,
+      presetDeliveries,
     });
+  }));
+
+  // ---- kept presets sent here (services/modulePresets.js) ----
+
+  router.use('/preset-deliveries/:deliveryId', asyncHandler(async (req, res, next) => {
+    req.delivery = await RobotoPresetDelivery.findOne({
+      where: {
+        delivery_id: String(req.params.deliveryId),
+        user_id: req.user.id,
+        device_token_id: req.deviceToken.id,
+      },
+    });
+    if (!req.delivery) return res.status(404).json({ error: 'Delivery not found' });
+    next();
+  }));
+
+  // The file, of the size and SHA-256 announced. Only until the receipt.
+  router.get('/preset-deliveries/:deliveryId/content', asyncHandler(async (req, res) => {
+    const { delivery } = req;
+    if (delivery.status !== 'waiting') return res.status(404).json({ error: 'Delivery not found' });
+    const preset = await deliveryPreset(db, delivery, ['id', 'content']);
+    if (!preset) {
+      await closeDelivery(db, delivery, failedValues(PRESET_GONE));
+      return res.status(404).json({ error: 'Delivery not found' });
+    }
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('Content-Disposition', 'attachment');
+    res.send(preset.content);
+  }));
+
+  // It is in the library over there. Body: { name? } — what it is called
+  // there, where a taken name gets a number.
+  router.post('/preset-deliveries/:deliveryId/receipt', asyncHandler(async (req, res) => {
+    await closeDelivery(db, req.delivery, deliveredValues(req.body));
+    res.json({ ok: true });
+  }));
+
+  // It could not be imported there. Body: { message }
+  router.post('/preset-deliveries/:deliveryId/reject', asyncHandler(async (req, res) => {
+    await closeDelivery(db, req.delivery, failedValues(req.body?.message));
+    res.json({ ok: true });
   }));
 
   // ---- presets asked for (services/modulePresets.js) ----

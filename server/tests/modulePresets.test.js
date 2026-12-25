@@ -388,10 +388,164 @@ describe('presets of a module: building one', () => {
   });
 });
 
+describe('all presets: the list, the module each belongs to, and sending them', () => {
+  const all = async (cookie) => (await browser('get', '/api/presets', undefined, cookie)).body;
+  const send = (device, ids, cookie) => browser('post', '/api/presets/send', { device_id: device.id, preset_ids: ids }, cookie);
+
+  it('lists every preset with its module, and the modules one can be moved to', async () => {
+    const device = await pair();
+    await exported(device, ['Sine', 'Saw']);
+    await exported(device, ['Lowpass'], filter);
+    const list = await all();
+    expect(list.presets.map((p) => [p.module.name, p.name, p.module.racked])).toEqual([
+      ['Dual Filter', 'Lowpass', true],
+      ['Oscillator', 'Saw', true],
+      ['Oscillator', 'Sine', true],
+    ]);
+    expect(list.presets[0]).not.toHaveProperty('content');
+    expect(list.modules.map((m) => m.name)).toEqual(['Dual Filter', 'Oscillator']);
+    expect(list.devices).toMatchObject([{ id: device.id }]);
+    expect(list.deliveries).toEqual([]);
+    expect(await all(t.adminCookie)).toMatchObject({ presets: [], modules: [], devices: [] });
+    expect((await request(t.app).get('/api/presets')).status).toBe(401);
+
+    // A preset outlives its module leaving the racks, and says so.
+    await t.db.models.RackModule.destroy({ where: { module_id: filter.id } });
+    expect((await all()).presets[0]).toMatchObject({ name: 'Lowpass', module: { name: 'Dual Filter', racked: false } });
+  });
+
+  it('moves a preset to another module of the user, once', async () => {
+    const device = await pair();
+    await exported(device, ['Sine']);
+    await exported(device, ['Sine'], filter);
+    const [onFilter, onOsc] = (await all()).presets;
+    const put = (id, module_id, cookie) => browser('put', `/api/presets/${id}`, { module_id }, cookie);
+    // The filter already keeps this very file.
+    expect((await put(onOsc.id, filter.id)).status).toBe(409);
+    await browser('delete', `/api/presets/${onFilter.id}`);
+    const moved = await put(onOsc.id, filter.id);
+    expect(moved.body).toMatchObject({ id: onOsc.id, module: { id: filter.id, name: 'Dual Filter', racked: true } });
+    expect((await page()).presets).toEqual([]);
+    expect((await page(filter)).presets).toHaveLength(1);
+
+    const foreign = await insertModule(t.db, admin, { name: 'Not hers' });
+    expect((await put(onOsc.id, foreign.id)).status).toBe(400);
+    expect((await put(onOsc.id, 'x')).status).toBe(400);
+    expect((await put(onOsc.id, osc.id, t.adminCookie)).status).toBe(404);
+  });
+
+  it('downloads and deletes from the list, the user\'s own only', async () => {
+    const device = await pair();
+    await exported(device, ['Sine']);
+    const [preset] = (await all()).presets;
+    for (const [method, path] of [['get', `/api/presets/${preset.id}/file`], ['delete', `/api/presets/${preset.id}`]]) {
+      expect((await browser(method, path, undefined, t.adminCookie)).status).toBe(404);
+    }
+    const res = await browser('get', `/api/presets/${preset.id}/file`);
+    expect(res.headers['content-disposition']).toBe('attachment; filename="Sine.json"');
+    expect(res.body).toEqual(JSON.parse(file('Sine')));
+    expect((await browser('delete', `/api/presets/${preset.id}`)).body).toEqual({ ok: true });
+    expect((await all()).presets).toEqual([]);
+  });
+
+  it('sends presets to a linked computer, which fetches each and says it has it', async () => {
+    const device = await pair();
+    const other = await pair();
+    await exported(device, ['Sine', 'Saw']);
+    const [saw, sine] = (await all()).presets;
+    const sent = await send(other, [sine.id, saw.id, sine.id]);
+    expect(sent.status).toBe(201);
+    expect(sent.body.map((d) => [d.preset_name, d.status, d.device.id])).toEqual([
+      ['Sine', 'waiting', other.id],
+      ['Saw', 'waiting', other.id],
+    ]);
+    // Pressed again: the same deliveries.
+    expect((await send(other, [sine.id])).body[0].id).toBe(sent.body[0].id);
+    expect((await device.call('get', '/work')).body.presetDeliveries).toEqual([]);
+
+    const { presetDeliveries } = (await other.call('get', '/work')).body;
+    expect(presetDeliveries).toEqual([
+      { deliveryId: expect.any(String), name: 'Sine', sha256: sha(file('Sine')), bytes: file('Sine').length, module: { moduleId: String(osc.id), manufacturer: osc.manufacturer, model: 'Oscillator' } },
+      expect.objectContaining({ name: 'Saw' }),
+    ]);
+    const [first, second] = presetDeliveries.map((d) => d.deliveryId);
+    const content = await other.call('get', `/preset-deliveries/${first}/content`).buffer(true).parse((r, done) => {
+      let text = '';
+      r.on('data', (chunk) => (text += chunk));
+      r.on('end', () => done(null, text));
+    });
+    expect(content.body).toBe(file('Sine'));
+    // Another computer of the same user does not reach it.
+    expect((await device.call('get', `/preset-deliveries/${first}/content`)).status).toBe(404);
+    expect((await device.call('post', `/preset-deliveries/${first}/receipt`, {})).status).toBe(404);
+
+    expect((await other.call('post', `/preset-deliveries/${first}/receipt`, { name: 'Sine 2' })).status).toBe(200);
+    expect((await other.call('post', `/preset-deliveries/${first}/receipt`, { name: 'Sine 3' })).status).toBe(200);
+    expect((await other.call('post', `/preset-deliveries/${second}/reject`, { message: 'The script did not pass the check.' })).status).toBe(200);
+    expect((await other.call('get', `/preset-deliveries/${first}/content`)).status).toBe(404);
+    expect((await other.call('get', '/work')).body.presetDeliveries).toEqual([]);
+    expect((await all()).deliveries).toMatchObject([
+      { preset_name: 'Saw', status: 'failed', error: 'The script did not pass the check.', finished: true },
+      { preset_name: 'Sine', status: 'delivered', result_name: 'Sine 2', finished: true },
+    ]);
+  });
+
+  it('sends only the user\'s own presets, to the user\'s own computer', async () => {
+    const device = await pair();
+    await exported(device, ['Sine']);
+    const [preset] = (await all()).presets;
+    expect((await send(await pair(admin), [preset.id])).status).toBe(400);
+    expect((await send(device, [])).status).toBe(400);
+    expect((await send(device, ['1'])).status).toBe(400);
+    expect((await send(device, [preset.id, 999999])).status).toBe(400);
+    const admins = await pair(admin);
+    expect((await send(admins, [preset.id], t.adminCookie)).status).toBe(400);
+    expect(await t.db.models.RobotoPresetDelivery.count()).toBe(0);
+  });
+
+  it('withdraws a delivery, drops one nobody fetched, and takes them along with a deleted preset', async () => {
+    const device = await pair();
+    await exported(device, ['Sine', 'Saw', 'Square']);
+    const [saw, sine, square] = (await all()).presets;
+    const { body: sent } = await send(device, [saw.id, sine.id, square.id]);
+    const cancelled = await browser('post', `/api/presets/deliveries/${sent[0].id}/cancel`);
+    expect(cancelled.body).toMatchObject({ status: 'cancelled', finished: true });
+    expect((await browser('post', `/api/presets/deliveries/${sent[1].id}/cancel`, undefined, t.adminCookie)).status).toBe(404);
+    await t.db.models.RobotoPresetDelivery.update(
+      { expires_at: new Date(Date.now() - REQUEST_TTL_MS) },
+      { where: { id: sent[1].id } }
+    );
+    await browser('delete', `/api/modules/${osc.id}/presets/${square.id}`);
+    expect((await device.call('get', '/work')).body.presetDeliveries).toEqual([]);
+    expect((await all()).deliveries.map((d) => d.status)).toEqual(['expired', 'cancelled']);
+  });
+
+  it('does not hand a preset that changed hands to the old owner\'s computer', async () => {
+    const device = await pair();
+    await exported(device, ['Sine']);
+    const [preset] = (await all()).presets;
+    await send(device, [preset.id]);
+    const { deliveryId } = (await device.call('get', '/work')).body.presetDeliveries[0];
+    await t.db.models.ModulePreset.update({ user_id: admin }, { where: { id: preset.id } });
+    expect((await device.call('get', `/preset-deliveries/${deliveryId}/content`)).status).toBe(404);
+    expect((await device.call('get', '/work')).body.presetDeliveries).toEqual([]);
+    expect((await t.db.models.RobotoPresetDelivery.findOne()).status).toBe('failed');
+  });
+});
+
+describe('migration 060', () => {
+  it('goes back, leaving the presets kept', async () => {
+    const db = await createTestDb();
+    expect(await rollback(db, { to: '059_module_presets' })).toEqual(['060_preset_deliveries']);
+    await expect(db.query('SELECT * FROM roboto_preset_deliveries')).rejects.toThrow();
+    await db.query('SELECT * FROM module_presets');
+  });
+});
+
 describe('migration 059', () => {
   it('goes back, leaving the link and its batches', async () => {
     const db = await createTestDb();
-    expect(await rollback(db, { to: '058_roboto_builds' })).toEqual(['059_module_presets']);
+    expect(await rollback(db, { to: '058_roboto_builds' })).toEqual(['060_preset_deliveries', '059_module_presets']);
     await expect(db.query('SELECT * FROM module_presets')).rejects.toThrow();
     await expect(db.query('SELECT * FROM roboto_preset_requests')).rejects.toThrow();
     await db.query('SELECT * FROM roboto_batches');
